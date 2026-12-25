@@ -130,8 +130,8 @@ object Shape3DRenderer {
         val cy = baseY + obj.suspensionOffset - obj.jumpHeight
 
         val groundY = when (obj.shape) {
-            RecognizedShape.BIRD, RecognizedShape.PLANE -> baseY + 150f * popScale
-            RecognizedShape.CREATURE -> baseY + 88f * popScale
+            RecognizedShape.BIRD, RecognizedShape.PLANE, RecognizedShape.ROCKET, RecognizedShape.BUTTERFLY, RecognizedShape.SUN, RecognizedShape.STAR -> baseY + 150f * popScale
+            RecognizedShape.CREATURE, RecognizedShape.HEART, RecognizedShape.FISH -> baseY + 88f * popScale
             else -> baseY + 62f * popScale
         }
         val elevation = (groundY - (cy + 58f * popScale)).coerceAtLeast(0f) + obj.jumpHeight * 0.65f
@@ -182,9 +182,10 @@ object Shape3DRenderer {
         val yaw = obj.yawRad + sin(obj.phase * 1.4f) * 0.22f + spinAngle
         val pitch = obj.pitchRad + sin(obj.phase * 2.1f) * 0.08f
         val roll = when (obj.shape) {
-            RecognizedShape.PLANE -> sin(obj.phase * 2.4f) * 0.14f
-            RecognizedShape.BIRD -> sin(obj.phase * 5.0f) * 0.09f
-            RecognizedShape.FLOWER -> sin(obj.phase * 2.8f) * 0.11f
+            RecognizedShape.PLANE, RecognizedShape.ROCKET -> sin(obj.phase * 2.4f) * 0.14f
+            RecognizedShape.BIRD, RecognizedShape.BUTTERFLY -> sin(obj.phase * 5.0f) * 0.10f
+            RecognizedShape.BOAT, RecognizedShape.FISH -> sin(obj.phase * 3.4f) * 0.11f
+            RecognizedShape.FLOWER, RecognizedShape.TREE -> sin(obj.phase * 2.8f) * 0.09f
             RecognizedShape.CAR -> sin(obj.phase * 12f) * 0.025f
             else -> sin(obj.phase * 3.0f) * 0.045f
         } + sin(spinAngle) * 0.35f
@@ -192,13 +193,14 @@ object Shape3DRenderer {
 
         // سمك المجسم ثلاثي الأبعاد (يختلف قليلاً حسب نوع الشكل لإحساس واقعي)
         val extrusionDepth = when (obj.shape) {
-            RecognizedShape.HOUSE -> 46f
-            RecognizedShape.CAR -> 42f
-            RecognizedShape.CREATURE -> 36f
-            RecognizedShape.CAT, RecognizedShape.DOG -> 32f
-            RecognizedShape.PLANE -> 28f
-            RecognizedShape.BIRD -> 24f
+            RecognizedShape.HOUSE, RecognizedShape.ROBOT -> 46f
+            RecognizedShape.CAR, RecognizedShape.DINOSAUR, RecognizedShape.SNOWMAN -> 42f
+            RecognizedShape.BOAT, RecognizedShape.ROCKET, RecognizedShape.TREE -> 36f
+            RecognizedShape.CAT, RecognizedShape.DOG, RecognizedShape.CROWN -> 32f
+            RecognizedShape.PLANE, RecognizedShape.FISH, RecognizedShape.SUN -> 28f
+            RecognizedShape.BIRD, RecognizedShape.BUTTERFLY, RecognizedShape.STAR, RecognizedShape.HEART -> 24f
             RecognizedShape.FLOWER -> 20f
+            RecognizedShape.CREATURE -> 36f
         }
 
         // تحضير نسخة مخففة من نقاط كل مسار لضمان سلاسة 60fps
@@ -206,10 +208,10 @@ object Shape3DRenderer {
             val sampled = resampleStroke(stroke.points, maxPoints = 32).map { p ->
                 val lx = (p.x - srcCx) * normScale * flipSign
                 val ly = (p.y - srcCy) * normScale
-                // تحريك أطراف الأجنحة قليلاً في حالة الطائر
-                val wingFlapY = if (obj.shape == RecognizedShape.BIRD) {
+                // تحريك أطراف الأجنحة في حالة الطائر والفراشة
+                val wingFlapY = if (obj.shape == RecognizedShape.BIRD || obj.shape == RecognizedShape.BUTTERFLY) {
                     val wingDist = abs(lx) / halfW.coerceAtLeast(1f)
-                    if (wingDist > 0.35f) sin(obj.phase * 14f) * wingDist * 22f else 0f
+                    if (wingDist > 0.32f) sin(obj.phase * 14f) * wingDist * 22f else 0f
                 } else 0f
                 Vec3(lx, ly + wingFlapY, 0f)
             }
@@ -511,7 +513,55 @@ object Shape3DRenderer {
                 )
             }
 
-            RecognizedShape.CREATURE -> {
+            RecognizedShape.ROCKET -> {
+                // لهب متوهج متحرك أسفل الصاروخ الفضائي
+                val flameLen = (26f + abs(sin(obj.phase * 28f)) * 24f) * popScale
+                val base = project3D(Vec3(0f, halfH * 0.88f, 0f), yaw, pitch, roll, cx, cy, popScale)
+                val flamePath = Path().apply {
+                    moveTo(base.x - 16f * popScale, base.y)
+                    lineTo(base.x, base.y + flameLen)
+                    lineTo(base.x + 16f * popScale, base.y)
+                    close()
+                }
+                drawPath(flamePath, color = Color(0xFFFF6B00))
+                drawCircle(Color(0xFFFFD60A), 10f * popScale, Offset(base.x, base.y + 8f * popScale))
+            }
+
+            RecognizedShape.FISH -> {
+                val eye = project3D(Vec3(halfW * 0.45f * flipSign, -halfH * 0.10f, frontZ), yaw, pitch, roll, cx, cy, popScale)
+                drawCircle(Color.White, 9f * eye.scale, Offset(eye.x, eye.y))
+                drawCircle(Color(0xFF0D1025), 4.5f * eye.scale, Offset(eye.x + flipSign * 1.5f, eye.y))
+            }
+
+            RecognizedShape.ROBOT -> {
+                val eyeColor = if (obj.headlightsOn) Color(0xFF00F5D4) else Color(0xFFFF2E93)
+                listOf(-halfW * 0.24f, halfW * 0.24f).forEach { ex ->
+                    val proj = project3D(Vec3(ex, -halfH * 0.30f, frontZ), yaw, pitch, roll, cx, cy, popScale)
+                    val s = 16f * proj.scale
+                    drawRoundRect(eyeColor, Offset(proj.x - s * 0.5f, proj.y - s * 0.5f), Size(s, s * 0.7f), CornerRadius(3f, 3f))
+                }
+            }
+
+            RecognizedShape.SUN, RecognizedShape.STAR, RecognizedShape.CROWN, RecognizedShape.HEART -> {
+                val center = project3D(Vec3(0f, -halfH * 0.08f, frontZ), yaw, pitch, roll, cx, cy, popScale)
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(Color(0xFFFFF3A0).copy(alpha = 0.85f), Color.Transparent),
+                        center = Offset(center.x, center.y),
+                        radius = 36f * center.scale,
+                    ),
+                    radius = 36f * center.scale,
+                    center = Offset(center.x, center.y),
+                )
+            }
+
+            RecognizedShape.CREATURE,
+            RecognizedShape.TREE,
+            RecognizedShape.BUTTERFLY,
+            RecognizedShape.DINOSAUR,
+            RecognizedShape.BOAT,
+            RecognizedShape.SNOWMAN,
+            -> {
                 // عيون سحرية نابضة على الوجه الأمامي مع هالة طاقة منسجمة مع المحيط
                 val blink = (obj.phase % 2.9f) > 2.75f
                 listOf(-18f, 18f).forEach { ex ->

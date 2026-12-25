@@ -36,6 +36,8 @@ fun CameraPreviewView(
     handTrackingEnabled: Boolean,
     handTrackingSensitivity: Float,
     cameraDimLevel: Float,
+    canvasWidth: Float = 0f,
+    canvasHeight: Float = 0f,
     isPhoneMovingProvider: () -> Boolean,
     onEnvironmentUpdate: (EnvironmentState) -> Unit,
     onHandTrackingUpdate: (HandTrackingState) -> Unit,
@@ -50,6 +52,7 @@ fun CameraPreviewView(
             val cameraManager = remember { CameraManager(context) }
             val handTracker = remember {
                 HandTracker(
+                    context = context,
                     isFrontCamera = useFrontCamera,
                     isPhoneMovingProvider = isPhoneMovingProvider,
                     onEnvironmentUpdate = onEnvironmentUpdate,
@@ -75,6 +78,12 @@ fun CameraPreviewView(
                 handTracker.isFrontCamera = useFrontCamera
             }
 
+            LaunchedEffect(canvasWidth, canvasHeight) {
+                if (canvasWidth > 10f && canvasHeight > 10f) {
+                    handTracker.viewAspectRatio = canvasWidth / canvasHeight
+                }
+            }
+
             DisposableEffect(lifecycleOwner, useFrontCamera) {
                 cameraManager.bindCamera(
                     lifecycleOwner = lifecycleOwner,
@@ -89,6 +98,7 @@ fun CameraPreviewView(
 
             DisposableEffect(Unit) {
                 onDispose {
+                    handTracker.close()
                     cameraManager.release()
                 }
             }

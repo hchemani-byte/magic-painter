@@ -30,6 +30,7 @@ import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Videocam
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -40,6 +41,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -345,10 +350,20 @@ private fun ShareTargetButton(
 fun ChallengePickerSheet(
     currentIndex: Int,
     bestScores: Map<String, Int>,
+    isLoadingAiIdea: Boolean,
+    aiErrorMessage: String?,
+    onSuggestAiIdea: () -> Unit,
     onSelectChallenge: (Int) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var selectedCategory by remember {
+        mutableStateOf(com.example.ar.ShapeCategory.ALL)
+    }
+    val allTemplates = com.example.ar.ShapeRecognizer.challengeTemplates
+    val filteredIndexed = allTemplates.mapIndexed { idx, tpl -> idx to tpl }
+        .filter { selectedCategory == com.example.ar.ShapeCategory.ALL || it.second.shape.category == selectedCategory }
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
@@ -366,17 +381,94 @@ fun ChallengePickerSheet(
                 style = MaterialTheme.typography.titleLarge,
                 color = TextPrimary,
             )
-            Spacer(modifier = Modifier.height(14.dp))
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(2),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // زر اقتراح تحدي إبداعي جديد عبر Gemini AI
+            Surface(
+                onClick = onSuggestAiIdea,
+                enabled = !isLoadingAiIdea,
+                shape = RoundedCornerShape(16.dp),
+                color = NeonMagenta.copy(alpha = 0.18f),
+                border = BorderStroke(1.2.dp, NeonMagenta.copy(alpha = 0.7f)),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(270.dp),
+                    .testTag("ai_suggest_idea_button"),
             ) {
-                items(com.example.ar.ShapeRecognizer.challengeTemplates.indices.toList()) { idx ->
-                    val template = com.example.ar.ShapeRecognizer.challengeTemplates[idx]
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
+                ) {
+                    if (isLoadingAiIdea) {
+                        CircularProgressIndicator(
+                            color = NeonGold,
+                            strokeWidth = 2.dp,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Rounded.AutoAwesome,
+                            contentDescription = null,
+                            tint = NeonGold,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(
+                            if (isLoadingAiIdea) R.string.ai_suggest_idea_loading else R.string.ai_suggest_idea_button,
+                        ),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = TextPrimary,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
+
+            if (!aiErrorMessage.isNullOrBlank()) {
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = aiErrorMessage,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color(0xFFFF8FA3),
+                )
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // شرائح تصفية الفئات
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                items(com.example.ar.ShapeCategory.entries) { cat ->
+                    val active = selectedCategory == cat
+                    Surface(
+                        onClick = { selectedCategory = cat },
+                        shape = RoundedCornerShape(16.dp),
+                        color = if (active) NeonCyan.copy(alpha = 0.24f) else IndigoCard,
+                        border = BorderStroke(1.dp, if (active) NeonCyan else IndigoBorder),
+                    ) {
+                        Text(
+                            text = stringResource(cat.labelRes),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (active) NeonCyan else TextPrimary,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(2),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(340.dp),
+            ) {
+                items(filteredIndexed) { (idx, template) ->
                     val selected = idx == currentIndex
                     val best = bestScores[template.shape.name] ?: 0
                     val stars = when {
@@ -396,16 +488,21 @@ fun ChallengePickerSheet(
                         modifier = Modifier.testTag("challenge_pick_${template.shape.name.lowercase()}"),
                     ) {
                         Column(
-                            modifier = Modifier.padding(14.dp),
+                            modifier = Modifier.padding(12.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
+                            Text(
+                                text = template.shape.emoji,
+                                style = MaterialTheme.typography.headlineSmall,
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
                             Text(
                                 text = stringResource(template.shape.labelRes),
                                 style = MaterialTheme.typography.titleSmall,
                                 color = if (selected) NeonCyan else TextPrimary,
                                 fontWeight = FontWeight.Bold,
                             )
-                            Spacer(modifier = Modifier.height(4.dp))
+                            Spacer(modifier = Modifier.height(2.dp))
                             Text(
                                 text = if (stars == 0) "☆☆☆" else "★".repeat(stars) + "☆".repeat(3 - stars),
                                 style = MaterialTheme.typography.labelLarge,

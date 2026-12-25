@@ -45,15 +45,38 @@ enum class AppMode(@StringRes val labelRes: Int) {
     KIDS(R.string.mode_kids),
 }
 
-enum class RecognizedShape(@StringRes val labelRes: Int) {
-    CAR(R.string.shape_car),
-    HOUSE(R.string.shape_house),
-    BIRD(R.string.shape_bird),
-    PLANE(R.string.shape_plane),
-    CAT(R.string.shape_cat),
-    DOG(R.string.shape_dog),
-    FLOWER(R.string.shape_flower),
-    CREATURE(R.string.shape_creature),
+enum class ShapeCategory(@StringRes val labelRes: Int) {
+    ALL(R.string.category_all),
+    VEHICLES_SPACE(R.string.category_vehicles),
+    ANIMALS(R.string.category_animals),
+    NATURE_MAGIC(R.string.category_nature_magic),
+}
+
+enum class RecognizedShape(
+    @StringRes val labelRes: Int,
+    val emoji: String,
+    val category: ShapeCategory,
+) {
+    CAR(R.string.shape_car, "🚙", ShapeCategory.VEHICLES_SPACE),
+    HOUSE(R.string.shape_house, "🏠", ShapeCategory.NATURE_MAGIC),
+    BIRD(R.string.shape_bird, "🐦", ShapeCategory.ANIMALS),
+    PLANE(R.string.shape_plane, "✈️", ShapeCategory.VEHICLES_SPACE),
+    CAT(R.string.shape_cat, "🐱", ShapeCategory.ANIMALS),
+    DOG(R.string.shape_dog, "🐶", ShapeCategory.ANIMALS),
+    FLOWER(R.string.shape_flower, "🌸", ShapeCategory.NATURE_MAGIC),
+    FISH(R.string.shape_fish, "🐟", ShapeCategory.ANIMALS),
+    ROCKET(R.string.shape_rocket, "🚀", ShapeCategory.VEHICLES_SPACE),
+    SUN(R.string.shape_sun, "☀️", ShapeCategory.NATURE_MAGIC),
+    STAR(R.string.shape_star, "⭐", ShapeCategory.NATURE_MAGIC),
+    HEART(R.string.shape_heart, "💖", ShapeCategory.NATURE_MAGIC),
+    TREE(R.string.shape_tree, "🌳", ShapeCategory.NATURE_MAGIC),
+    ROBOT(R.string.shape_robot, "🤖", ShapeCategory.VEHICLES_SPACE),
+    BUTTERFLY(R.string.shape_butterfly, "🦋", ShapeCategory.ANIMALS),
+    DINOSAUR(R.string.shape_dinosaur, "🦕", ShapeCategory.ANIMALS),
+    CROWN(R.string.shape_crown, "👑", ShapeCategory.NATURE_MAGIC),
+    BOAT(R.string.shape_boat, "⛵", ShapeCategory.VEHICLES_SPACE),
+    SNOWMAN(R.string.shape_snowman, "⛄", ShapeCategory.NATURE_MAGIC),
+    CREATURE(R.string.shape_creature, "✨", ShapeCategory.NATURE_MAGIC),
 }
 
 data class SurfaceState(
@@ -68,7 +91,10 @@ data class SurfaceState(
 data class HandTrackingState(
     val isTrackingActive: Boolean = false,
     val cursorNormalized: Offset? = null,
-    val detectedGesture: HandGesture = HandGesture.DRAW,
+    val landmarksNormalized: List<Offset> = emptyList(),
+    val detectedGesture: HandGesture = HandGesture.PAUSE,
+    val extendedFingerCount: Int = 0,
+    val usingMediaPipe: Boolean = false,
     val confidence: Float = 0f,
 )
 
@@ -93,6 +119,11 @@ enum class ObjectRenderStyle(@StringRes val labelRes: Int) {
 data class ShapeRecognitionResult(
     val shape: RecognizedShape,
     val confidence: Float,
+    val customNameArabic: String? = null,
+    val greetingArabic: String? = null,
+    val funFactArabic: String? = null,
+    val bonusStars: Int = 10,
+    val isFromAi: Boolean = false,
 )
 
 enum class ArAtmosphere(@StringRes val labelRes: Int) {
@@ -125,6 +156,10 @@ data class LivingObject(
     val nextJumpTimer: Float = 1.4f,  // عداد القفزة التالية داخل الفضاء
     val spinTimer: Float = 0f,        // عداد حركة الشقلبة / الرقصة 360 درجة
     val greetingTimer: Float = 0f,    // مدة عرض فقاعة الترحيب «مرحباً بك يا صديقي»
+    val displayNameArabic: String? = null, // اسم الشكل المخصص من الذكاء الاصطناعي
+    val aiGreeting: String? = null,        // رسالة الترحيب المولدة بالذكاء الاصطناعي
+    val aiFunFact: String? = null,         // معلومة مرحة أو تشجيعية من الذكاء الاصطناعي
+    val isAiRecognized: Boolean = false,
     val attractTargetX: Float? = null, // نقطة ينجذب إليها الكائن عند لمس الطفل للشاشة
     val bounceCount: Int = 0,
     val headlightsOn: Boolean = true,

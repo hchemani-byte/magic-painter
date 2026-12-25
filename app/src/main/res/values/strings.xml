@@ -33,6 +33,8 @@
     <string name="hand_tracking_off">وضع اللمس</string>
     <string name="finger_detected_ready">تم التقاط إصبعك ✓</string>
     <string name="finger_move_hint">حرّك إصبعك أمام الكاميرا أو ارسم باللمس</string>
+    <string name="ai_hand_status">ذكاء اصطناعي: 21 نقطة • %1$s</string>
+    <string name="ai_hand_searching">أظهر يدك أمام الكاميرا (سبابة للرسم)</string>
     <string name="settings_hand_sensitivity">حساسية تتبّع الإصبع</string>
 
     <!-- Modes -->
@@ -86,12 +88,36 @@
     <string name="shape_cat">قطة لطيفة</string>
     <string name="shape_dog">كلب مرح</string>
     <string name="shape_flower">زهرة مضيئة</string>
+    <string name="shape_fish">سمكة ملونة</string>
+    <string name="shape_rocket">صاروخ فضائي</string>
+    <string name="shape_sun">شمس مشرقة</string>
+    <string name="shape_star">نجمة سحرية</string>
+    <string name="shape_heart">قلب متوهج</string>
+    <string name="shape_tree">شجرة خضراء</string>
+    <string name="shape_robot">روبوت ذكي</string>
+    <string name="shape_butterfly">فراشة ملونة</string>
+    <string name="shape_dinosaur">ديناصور مرح</string>
+    <string name="shape_crown">تاج ملكي</string>
+    <string name="shape_boat">قارب شراعي</string>
+    <string name="shape_snowman">رجل ثلج</string>
     <string name="shape_creature">كائن سحري</string>
+
+    <!-- Shape Categories & AI -->
+    <string name="category_all">الكل</string>
+    <string name="category_vehicles">مركبات وفضاء</string>
+    <string name="category_animals">حيوانات</string>
+    <string name="category_nature_magic">طبيعة وسحر</string>
+    <string name="ai_analyzing_sketch">الذكاء الاصطناعي يتأمّل رسمتك… ✨</string>
+    <string name="ai_badge_label">ذكاء اصطناعي ✨</string>
+    <string name="ai_local_fallback_prefix">تحليل محلي (بدون اتصال بالذكاء الاصطناعي)</string>
+    <string name="ai_suggest_idea_button">اقترح لي فكرة رسم بالذكاء الاصطناعي</string>
+    <string name="ai_suggest_idea_loading">جاري ابتكار تحدٍ ممتع لك…</string>
+    <string name="ai_idea_prefix">تحدي الذكاء الاصطناعي: %1$s</string>
 
     <!-- Challenge -->
     <string name="challenge_hint">تتبّع الشكل الشفاف ثم اضغط «اجعله حياً»</string>
     <string name="challenge_next">تحدٍ جديد</string>
-    <string name="challenge_pick">اختر التحدي</string>
+    <string name="challenge_pick">اختر التحدي (19 شكلاً)</string>
     <string name="challenge_score">دقتك: %1$d%%</string>
     <string name="challenge_best">أفضل نتيجة: %1$d%%</string>
 

@@ -108,13 +108,21 @@ class SoundManager(private val context: Context) {
     fun playSoundForShape(shape: RecognizedShape) {
         when (shape) {
             RecognizedShape.CAR -> playHonk()
-            RecognizedShape.BIRD -> playBirdChirp()
+            RecognizedShape.BIRD, RecognizedShape.BUTTERFLY -> playBirdChirp()
             RecognizedShape.CAT -> playCatMeow()
-            RecognizedShape.DOG -> playDogBark()
-            RecognizedShape.PLANE -> playPlaneZoom()
-            RecognizedShape.FLOWER -> playFlowerChime()
-            RecognizedShape.HOUSE -> playMagicTransform()
-            RecognizedShape.CREATURE -> playFlowerChime()
+            RecognizedShape.DOG, RecognizedShape.DINOSAUR -> playDogBark()
+            RecognizedShape.PLANE, RecognizedShape.ROCKET -> playPlaneZoom()
+            RecognizedShape.BOAT, RecognizedShape.FISH -> playCollisionBounce()
+            RecognizedShape.ROBOT -> playEngineRev()
+            RecognizedShape.HOUSE, RecognizedShape.CROWN -> playMagicTransform()
+            RecognizedShape.FLOWER,
+            RecognizedShape.SUN,
+            RecognizedShape.STAR,
+            RecognizedShape.HEART,
+            RecognizedShape.TREE,
+            RecognizedShape.SNOWMAN,
+            RecognizedShape.CREATURE,
+            -> playFlowerChime()
         }
     }
 

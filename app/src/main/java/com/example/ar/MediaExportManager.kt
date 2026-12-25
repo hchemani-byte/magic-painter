@@ -339,7 +339,7 @@ object MediaExportManager {
                 canvas.drawCircle(0f, -48f, 22f, fill)
             }
 
-            RecognizedShape.CREATURE -> {
+            else -> {
                 fill.color = obj.accentColor.copy(alpha = 0.55f).toArgb()
                 canvas.drawCircle(0f, 0f, 62f, fill)
                 fill.color = 0xFFFFFFFF.toInt()

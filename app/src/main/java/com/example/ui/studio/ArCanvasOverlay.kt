@@ -50,6 +50,15 @@ private val RainbowBrushColors = listOf(
 private val ChallengeDashEffect = PathEffect.dashPathEffect(floatArrayOf(18f, 14f), 0f)
 private val ChalkDashEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 5f, 4f, 6f), 0f)
 
+private val HandBoneConnections = listOf(
+    0 to 1, 1 to 2, 2 to 3, 3 to 4,         // الإبهام
+    0 to 5, 5 to 6, 6 to 7, 7 to 8,         // السبابة
+    5 to 9, 9 to 10, 10 to 11, 11 to 12,    // الوسطى
+    9 to 13, 13 to 14, 14 to 15, 15 to 16,  // البنصر
+    13 to 17, 17 to 18, 18 to 19, 19 to 20, // الخنصر
+    0 to 17,                                // قاعدة الكف
+)
+
 /**
  * طبقة الواقع المعزز التفاعلية فوق الكاميرا (محسّنة لأداء 60fps بتخزين المسارات المنعّمة مؤقتاً).
  * تدعم الرسم الحر + النقر والسحب والتكبير بإصبعين على الكائن الكرتوني الحي.
@@ -158,34 +167,116 @@ fun ArCanvasOverlay(
             drawParticle(p)
         }
 
+        val isMediaPipeActive = uiState.handState.usingMediaPipe && uiState.handState.landmarksNormalized.size >= 21
+        val effectiveGesture = if (isMediaPipeActive) uiState.handState.detectedGesture else uiState.activeGesture
+
+        // رسم الهيكل العظمي المضيء لليد (21 مفصلاً) في الوقت الفعلي لتأكيد دقة التتبّع
+        if (!hasLivingObject && isMediaPipeActive) {
+            drawHandSkeletonOverlay(
+                landmarks = uiState.handState.landmarksNormalized,
+                gesture = effectiveGesture,
+                drawColor = uiState.selectedColor,
+            )
+        }
+
         uiState.cursorPosition?.let { cursor ->
             if (!hasLivingObject) {
-                val cursorColor = when (uiState.activeGesture) {
+                val cursorColor = when (effectiveGesture) {
                     HandGesture.ERASE -> Color(0xFFFF3B5C)
-                    HandGesture.PAUSE -> NeonGold
+                    HandGesture.PAUSE, HandGesture.PINCH -> NeonGold
+                    HandGesture.CLEAR -> Color(0xFFFF3B5C)
                     else -> uiState.selectedColor
+                }
+                val outerRadius = when (effectiveGesture) {
+                    HandGesture.ERASE -> 56f
+                    HandGesture.DRAW -> 44f
+                    else -> 38f
                 }
                 drawCircle(
                     brush = Brush.radialGradient(
-                        colors = listOf(cursorColor.copy(alpha = 0.7f), Color.Transparent),
+                        colors = listOf(cursorColor.copy(alpha = 0.72f), Color.Transparent),
                         center = cursor,
-                        radius = if (uiState.activeGesture == HandGesture.ERASE) 56f else 40f,
+                        radius = outerRadius,
                     ),
-                    radius = if (uiState.activeGesture == HandGesture.ERASE) 56f else 40f,
+                    radius = outerRadius,
                     center = cursor,
                 )
                 drawCircle(
                     color = Color.White,
-                    radius = if (uiState.activeGesture == HandGesture.ERASE) 12f else 9f,
+                    radius = if (effectiveGesture == HandGesture.ERASE) 12f else 9f,
                     center = cursor,
                 )
                 drawCircle(
                     color = cursorColor,
-                    radius = if (uiState.activeGesture == HandGesture.ERASE) 26f else 17f,
+                    radius = if (effectiveGesture == HandGesture.ERASE) 26f else 18f,
                     center = cursor,
-                    style = Stroke(width = 3f),
+                    style = Stroke(width = 3.5f),
                 )
             }
+        }
+    }
+}
+
+private fun DrawScope.drawHandSkeletonOverlay(
+    landmarks: List<Offset>,
+    gesture: HandGesture,
+    drawColor: Color,
+) {
+    val boneColor = when (gesture) {
+        HandGesture.DRAW -> drawColor
+        HandGesture.ERASE, HandGesture.CLEAR -> Color(0xFFFF3B5C)
+        HandGesture.PINCH -> NeonGold
+        HandGesture.PAUSE -> NeonGold.copy(alpha = 0.85f)
+    }
+
+    val points = landmarks.map { Offset(it.x * size.width, it.y * size.height) }
+
+    // خطوط عظام اليد المتوهجة
+    HandBoneConnections.forEach { (startIdx, endIdx) ->
+        if (startIdx < points.size && endIdx < points.size) {
+            drawLine(
+                color = boneColor.copy(alpha = 0.28f),
+                start = points[startIdx],
+                end = points[endIdx],
+                strokeWidth = 9f,
+                cap = StrokeCap.Round,
+            )
+            drawLine(
+                color = boneColor.copy(alpha = 0.82f),
+                start = points[startIdx],
+                end = points[endIdx],
+                strokeWidth = 3f,
+                cap = StrokeCap.Round,
+            )
+        }
+    }
+
+    // المفاصل الـ 21
+    points.forEachIndexed { idx, pt ->
+        val isKeyTip = idx == 8 || (gesture == HandGesture.ERASE && idx == 12) || (gesture == HandGesture.PINCH && idx == 4)
+        if (isKeyTip) {
+            drawCircle(
+                color = boneColor.copy(alpha = 0.35f),
+                radius = 22f,
+                center = pt,
+                style = Stroke(width = 3f),
+            )
+            drawCircle(
+                color = Color.White,
+                radius = 7f,
+                center = pt,
+            )
+        } else {
+            drawCircle(
+                color = boneColor,
+                radius = 5.5f,
+                center = pt,
+            )
+            drawCircle(
+                color = Color.White.copy(alpha = 0.9f),
+                radius = 2.5f,
+                center = pt,
+            )
         }
     }
 }

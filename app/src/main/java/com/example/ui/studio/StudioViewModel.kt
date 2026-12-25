@@ -6,6 +6,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.R
+import com.example.ar.AiIdeaOutcome
+import com.example.ar.AiShapeRecognizer
+import com.example.ar.AiSketchOutcome
 import com.example.ar.AnimationEngine
 import com.example.ar.AppMode
 import com.example.ar.ArAtmosphere
@@ -81,6 +84,10 @@ data class StudioUiState(
     val showChallengePicker: Boolean = false,
     val useFrontCamera: Boolean = false,
     val isSharingApk: Boolean = false,
+    val isAnalyzingAi: Boolean = false,
+    val isLoadingAiIdea: Boolean = false,
+    val aiErrorMessage: String? = null,
+    val aiSuggestedIdea: String? = null,
 ) {
     val currentChallenge: ChallengeTemplate
         get() = ShapeRecognizer.challengeTemplates[challengeIndex % ShapeRecognizer.challengeTemplates.size]
@@ -115,6 +122,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     private var recordingJob: Job? = null
     private var kidsAutoTransformJob: Job? = null
     private var lastFrameGestureClearMs = 0L
+    private var lastPinchTransformMs = 0L
     private var lastObstacleToastMs = 0L
     private var lastFriendBumpMs = 0L
     private var atmosphereSpawnAccum = 0f
@@ -235,24 +243,74 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun onHandTrackingUpdate(update: HandTrackingState) {
-        // تحويل تحديثات CameraX الخلفية إلى الخيط الرئيسي لمنع تعارض الحالات (Thread Safety)
+        // تحويل تحديثات CameraX / MediaPipe الخلفية إلى الخيط الرئيسي لمنع تعارض الحالات (Thread Safety)
         viewModelScope.launch(Dispatchers.Main.immediate) {
             val state = _uiState.value
             val norm = update.cursorNormalized
             val mappedOffset = norm?.let {
                 Offset(it.x * state.canvasWidth, it.y * state.canvasHeight)
             }
+            val handPresent = !update.usingMediaPipe || update.landmarksNormalized.isNotEmpty()
             _uiState.update {
                 it.copy(
                     handState = update,
-                    cursorPosition = mappedOffset ?: it.cursorPosition,
+                    cursorPosition = if (handPresent) (mappedOffset ?: it.cursorPosition) else null,
                 )
             }
-            if (!settings.value.handTrackingEnabled || mappedOffset == null || state.livingObject != null) {
+            if (!settings.value.handTrackingEnabled || state.livingObject != null) {
+                return@launch
+            }
+            if (!handPresent || mappedOffset == null) {
+                if (state.activeStroke != null) endStroke()
                 return@launch
             }
 
-            // احترام وضع الإيماءة المختار حالياً (رسم / ممحاة / توقف)
+            if (update.usingMediaPipe) {
+                // تحكم تلقائي كامل عبر إيماءات الذكاء الاصطناعي (21 مفصلاً)
+                when (update.detectedGesture) {
+                    HandGesture.CLEAR -> {
+                        val now = System.currentTimeMillis()
+                        if (now - lastFrameGestureClearMs > 3000L && state.hasDrawing) {
+                            lastFrameGestureClearMs = now
+                            clearCanvas(fromFist = true)
+                        }
+                    }
+                    HandGesture.PINCH -> {
+                        if (state.activeStroke != null) endStroke()
+                        val now = System.currentTimeMillis()
+                        if (now - lastPinchTransformMs > 2500L && state.hasDrawing) {
+                            lastPinchTransformMs = now
+                            transformDrawingToAlive()
+                        }
+                    }
+                    HandGesture.ERASE -> {
+                        if (state.activeStroke != null) endStroke()
+                        if (state.activeGesture != HandGesture.ERASE) {
+                            _uiState.update { it.copy(activeGesture = HandGesture.ERASE) }
+                        }
+                        eraseAt(mappedOffset)
+                    }
+                    HandGesture.DRAW -> {
+                        if (state.activeGesture != HandGesture.DRAW) {
+                            _uiState.update { it.copy(activeGesture = HandGesture.DRAW) }
+                        }
+                        if (state.activeStroke == null) {
+                            startStroke(mappedOffset)
+                        } else {
+                            continueStroke(mappedOffset)
+                        }
+                    }
+                    HandGesture.PAUSE -> {
+                        if (state.activeStroke != null) endStroke()
+                        if (state.activeGesture != HandGesture.PAUSE) {
+                            _uiState.update { it.copy(activeGesture = HandGesture.PAUSE) }
+                        }
+                    }
+                }
+                return@launch
+            }
+
+            // المسار الاحتياطي: احترام وضع الإيماءة المختار يدوياً
             when {
                 update.detectedGesture == HandGesture.CLEAR -> {
                     val now = System.currentTimeMillis()
@@ -287,8 +345,17 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         soundManager.playClickPop()
         val next = !settings.value.handTrackingEnabled
         setHandTrackingEnabled(next)
-        if (!next && _uiState.value.activeStroke != null) {
-            endStroke()
+        if (!next) {
+            if (_uiState.value.activeStroke != null) {
+                endStroke()
+            }
+            _uiState.update {
+                it.copy(
+                    handState = HandTrackingState(),
+                    cursorPosition = null,
+                    activeGesture = HandGesture.DRAW,
+                )
+            }
         }
         showToast(
             appContext.getString(
@@ -461,8 +528,46 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 livingObject = null,
                 companions = emptyList(),
                 lastChallengeScore = null,
+                aiErrorMessage = null,
                 activeGesture = HandGesture.DRAW,
             )
+        }
+    }
+
+    fun dismissAiIdea() {
+        _uiState.update { it.copy(aiSuggestedIdea = null) }
+    }
+
+    fun suggestAiChallengeIdea() {
+        if (_uiState.value.isLoadingAiIdea) return
+        soundManager.playClickPop()
+        _uiState.update { it.copy(isLoadingAiIdea = true, aiErrorMessage = null) }
+        viewModelScope.launch {
+            when (val outcome = AiShapeRecognizer.suggestCreativeIdea()) {
+                is AiIdeaOutcome.Success -> {
+                    soundManager.playFlowerChime()
+                    _uiState.update {
+                        it.copy(
+                            isLoadingAiIdea = false,
+                            aiSuggestedIdea = outcome.ideaArabic,
+                            showChallengePicker = false,
+                            toastMessage = appContext.getString(R.string.ai_idea_prefix, outcome.ideaArabic),
+                        )
+                    }
+                    if (settings.value.voiceEnabled) {
+                        speechManager.speakText(outcome.ideaArabic)
+                    }
+                }
+                is AiIdeaOutcome.Error -> {
+                    _uiState.update {
+                        it.copy(
+                            isLoadingAiIdea = false,
+                            aiErrorMessage = outcome.message,
+                            toastMessage = outcome.message,
+                        )
+                    }
+                }
+            }
         }
     }
 
@@ -577,27 +682,66 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     fun transformDrawingToAlive() {
         kidsAutoTransformJob?.cancel()
         val state = _uiState.value
+        if (state.isAnalyzingAi) return
         val strokes = state.strokes
         if (strokes.isEmpty()) {
             showToast(appContext.getString(R.string.msg_draw_first))
             return
         }
 
-        val recognition = if (state.mode == AppMode.CHALLENGE) {
-            com.example.ar.ShapeRecognitionResult(state.currentChallenge.shape, 0.96f)
-        } else {
-            ShapeRecognizer.recognizeDetailed(strokes)
-        }
-        val recognized = recognition.shape
-
-        val accuracy = if (state.mode == AppMode.CHALLENGE) {
-            DrawingEngine.computeChallengeAccuracy(
+        if (state.mode == AppMode.CHALLENGE) {
+            val recognition = com.example.ar.ShapeRecognitionResult(
+                shape = state.currentChallenge.shape,
+                confidence = 0.96f,
+                isFromAi = false,
+            )
+            val accuracy = DrawingEngine.computeChallengeAccuracy(
                 strokes = strokes,
                 template = state.currentChallenge,
                 canvasWidth = state.canvasWidth,
                 canvasHeight = state.canvasHeight,
             )
-        } else null
+            spawnLivingObject(strokes = strokes, recognition = recognition, accuracy = accuracy, aiErrorNote = null)
+            return
+        }
+
+        // وضع الرسم الحر والأطفال: تحليل الرسمة بالذكاء الاصطناعي الحقيقي عبر Gemini (Firebase AI Logic)
+        soundManager.playClickPop()
+        _uiState.update { it.copy(isAnalyzingAi = true, aiErrorMessage = null) }
+        viewModelScope.launch {
+            when (val outcome = AiShapeRecognizer.recognizeSketch(strokes)) {
+                is AiSketchOutcome.Success -> {
+                    _uiState.update { it.copy(isAnalyzingAi = false, aiErrorMessage = null) }
+                    spawnLivingObject(
+                        strokes = strokes,
+                        recognition = outcome.result,
+                        accuracy = null,
+                        aiErrorNote = null,
+                    )
+                }
+                is AiSketchOutcome.Error -> {
+                    // إظهار سبب الخطأ بشفافية تامة وعدم ادعاء أن التحليل المحلي قادم من الذكاء الاصطناعي
+                    val fallback = ShapeRecognizer.recognizeDetailed(strokes)
+                    _uiState.update { it.copy(isAnalyzingAi = false, aiErrorMessage = outcome.message) }
+                    spawnLivingObject(
+                        strokes = strokes,
+                        recognition = fallback,
+                        accuracy = null,
+                        aiErrorNote = outcome.message,
+                    )
+                }
+            }
+        }
+    }
+
+    private fun spawnLivingObject(
+        strokes: List<StrokePath>,
+        recognition: com.example.ar.ShapeRecognitionResult,
+        accuracy: Int?,
+        aiErrorNote: String?,
+    ) {
+        val state = _uiState.value
+        val recognized = recognition.shape
 
         val allPts = strokes.flatMap { it.points }
         val centerX = if (allPts.isNotEmpty()) allPts.map { it.x }.average().toFloat() else state.canvasWidth * 0.5f
@@ -605,11 +749,14 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
         val speed = when (recognized) {
             RecognizedShape.CAR -> 235f
-            RecognizedShape.PLANE -> 290f
-            RecognizedShape.BIRD -> 210f
-            RecognizedShape.CAT, RecognizedShape.DOG -> 165f
+            RecognizedShape.PLANE, RecognizedShape.ROCKET -> 290f
+            RecognizedShape.BIRD, RecognizedShape.BUTTERFLY -> 210f
+            RecognizedShape.CAT, RecognizedShape.DOG, RecognizedShape.DINOSAUR -> 165f
             else -> 125f
         }
+
+        val shapeLabel = recognition.customNameArabic?.takeIf { it.isNotBlank() }
+            ?: appContext.getString(recognized.labelRes)
 
         val living = LivingObject(
             id = friendIdCounter++,
@@ -620,9 +767,13 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             vy = 0f,
             renderStyle = state.preferredRenderStyle,
             jumpHeight = 8f,
-            jumpVelocity = 520f, // قفزة ترحيبية حيوية فورية في الفضاء المكتشف!
+            jumpVelocity = 520f,
             nextJumpTimer = 1.6f,
-            greetingTimer = 4.2f, // عرض فقاعة الترحيب «مرحباً بك يا صديقي»
+            greetingTimer = if (recognition.isFromAi) 5.5f else 4.2f,
+            displayNameArabic = shapeLabel,
+            aiGreeting = recognition.greetingArabic,
+            aiFunFact = recognition.funFactArabic,
+            isAiRecognized = recognition.isFromAi,
             recognitionConfidence = recognition.confidence,
             accentColor = state.selectedColor,
             sourceStrokes = strokes,
@@ -634,6 +785,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             accuracy != null && accuracy >= 85 -> 40
             accuracy != null && accuracy >= 70 -> 25
             accuracy != null -> 15
+            recognition.isFromAi -> recognition.bonusStars.coerceIn(12, 30)
             else -> 10
         }
         viewModelScope.launch {
@@ -655,12 +807,15 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             }
         }
 
-        val shapeLabel = appContext.getString(recognized.labelRes)
-        // نطق الترحيب «مرحباً بك يا صديقي» مع اسم الشكل باللغة العربية فور التحويل السحري
         viewModelScope.launch {
             delay(360L)
             if (settings.value.voiceEnabled) {
-                speechManager.speakShapeName(shapeLabel, includeGreeting = true)
+                val aiGreet = recognition.greetingArabic
+                if (recognition.isFromAi && !aiGreet.isNullOrBlank()) {
+                    speechManager.speakText(aiGreet)
+                } else {
+                    speechManager.speakShapeName(shapeLabel, includeGreeting = true)
+                }
             }
         }
 
@@ -677,13 +832,18 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         }
 
         val confidencePercent = (recognition.confidence * 100f).toInt().coerceIn(50, 99)
+        val toastText = if (aiErrorNote != null) {
+            "${appContext.getString(R.string.ai_local_fallback_prefix)}: $shapeLabel ($confidencePercent%)\n$aiErrorNote"
+        } else {
+            appContext.getString(R.string.msg_transformed_confidence, shapeLabel, confidencePercent)
+        }
         _uiState.update {
             it.copy(
                 livingObject = living,
                 particles = it.particles + burst,
                 lastChallengeScore = accuracy,
                 kidsCountdownSec = null,
-                toastMessage = appContext.getString(R.string.msg_transformed_confidence, shapeLabel, confidencePercent),
+                toastMessage = toastText,
             )
         }
     }
@@ -705,11 +865,16 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     fun speakCurrentShape() {
         val obj = _uiState.value.livingObject ?: return
-        val label = appContext.getString(obj.shape.labelRes)
-        speechManager.speakShapeName(label, includeGreeting = true)
+        val greet = obj.aiGreeting
+        if (obj.isAiRecognized && !greet.isNullOrBlank()) {
+            speechManager.speakText(greet)
+        } else {
+            val label = obj.displayNameArabic ?: appContext.getString(obj.shape.labelRes)
+            speechManager.speakShapeName(label, includeGreeting = true)
+        }
         soundManager.vibrateLight()
         _uiState.update {
-            it.copy(livingObject = obj.copy(greetingTimer = 3.8f, jumpVelocity = 440f))
+            it.copy(livingObject = obj.copy(greetingTimer = 4.2f, jumpVelocity = 440f))
         }
     }
 

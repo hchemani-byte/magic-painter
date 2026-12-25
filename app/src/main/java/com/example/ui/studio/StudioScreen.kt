@@ -176,6 +176,8 @@ fun StudioScreen(
             handTrackingEnabled = settings.handTrackingEnabled,
             handTrackingSensitivity = settings.handTrackingSensitivity,
             cameraDimLevel = settings.cameraDimLevel,
+            canvasWidth = uiState.canvasWidth,
+            canvasHeight = uiState.canvasHeight,
             isPhoneMovingProvider = { viewModel.surfaceDetector.isRotatingFast },
             onEnvironmentUpdate = viewModel::onEnvironmentUpdate,
             onHandTrackingUpdate = viewModel::onHandTrackingUpdate,
@@ -202,8 +204,8 @@ fun StudioScreen(
         // 2.5 فقاعة ترحيب كرتونية عائمة تتحرك فوق الشكل أثناء قفزه عند التحويل
         val greetingObj = uiState.livingObject
         if (greetingObj != null && greetingObj.greetingTimer > 0f) {
-            val bubbleX = (greetingObj.x - 120f).coerceIn(16f, (uiState.canvasWidth - 260f).coerceAtLeast(16f)).toInt()
-            val bubbleY = (greetingObj.y - greetingObj.jumpHeight - 150f * greetingObj.scale).coerceIn(160f, (uiState.canvasHeight - 260f).coerceAtLeast(160f)).toInt()
+            val bubbleX = (greetingObj.x - 135f).coerceIn(16f, (uiState.canvasWidth - 280f).coerceAtLeast(16f)).toInt()
+            val bubbleY = (greetingObj.y - greetingObj.jumpHeight - 155f * greetingObj.scale).coerceIn(160f, (uiState.canvasHeight - 280f).coerceAtLeast(160f)).toInt()
             Surface(
                 shape = RoundedCornerShape(22.dp),
                 color = NeonGold,
@@ -212,11 +214,13 @@ fun StudioScreen(
                 modifier = Modifier.offset { IntOffset(bubbleX, bubbleY) },
             ) {
                 Text(
-                    text = stringResource(R.string.greeting_friend),
+                    text = greetingObj.aiGreeting?.takeIf { it.isNotBlank() } ?: stringResource(R.string.greeting_friend),
                     style = MaterialTheme.typography.titleSmall,
                     color = MidnightDeep,
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
                 )
             }
         }
@@ -458,21 +462,37 @@ fun StudioScreen(
                 }
             }
 
-            // مؤشر فوري لحالة التقاط الإصبع بالكاميرا
-            if (hasCameraPermission && settings.handTrackingEnabled && uiState.livingObject == null && !uiState.hasDrawing) {
-                val detected = uiState.handState.detectedGesture == HandGesture.DRAW && uiState.handState.confidence >= 0.45f
+            // مؤشر فوري لحالة تتبّع اليد والإصبع بالذكاء الاصطناعي
+            if (hasCameraPermission && settings.handTrackingEnabled && uiState.livingObject == null) {
+                val isAiHand = uiState.handState.usingMediaPipe && uiState.handState.landmarksNormalized.size >= 21
+                val fallbackDetected = !uiState.handState.usingMediaPipe &&
+                    uiState.handState.detectedGesture == HandGesture.DRAW &&
+                    uiState.handState.confidence >= 0.45f
+                val active = isAiHand || fallbackDetected
+                val gestureText = stringResource(uiState.handState.detectedGesture.labelRes)
+                val pillText = when {
+                    isAiHand -> stringResource(R.string.ai_hand_status, gestureText)
+                    uiState.handState.usingMediaPipe -> stringResource(R.string.ai_hand_searching)
+                    fallbackDetected -> stringResource(R.string.finger_detected_ready)
+                    else -> stringResource(R.string.finger_move_hint)
+                }
+                val accentColor = when {
+                    isAiHand && uiState.handState.detectedGesture == HandGesture.DRAW -> NeonLime
+                    isAiHand && uiState.handState.detectedGesture == HandGesture.ERASE -> Color(0xFFFF6B81)
+                    isAiHand -> NeonGold
+                    fallbackDetected -> NeonLime
+                    else -> NeonCyan
+                }
                 Surface(
                     shape = RoundedCornerShape(14.dp),
                     color = GlassOverlayDark,
-                    border = BorderStroke(1.dp, if (detected) NeonLime.copy(alpha = 0.6f) else IndigoBorder),
+                    border = BorderStroke(1.dp, if (active) accentColor.copy(alpha = 0.65f) else IndigoBorder),
                     modifier = Modifier.align(Alignment.CenterHorizontally),
                 ) {
                     Text(
-                        text = stringResource(
-                            if (detected) R.string.finger_detected_ready else R.string.finger_move_hint,
-                        ),
+                        text = pillText,
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (detected) NeonLime else NeonCyan,
+                        color = accentColor,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
                     )
                 }
@@ -493,18 +513,95 @@ fun StudioScreen(
                 }
             }
 
-            if (uiState.livingObject != null && uiState.lastChallengeScore == null) {
+            if (uiState.isAnalyzingAi) {
                 Surface(
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(20.dp),
                     color = GlassOverlayDark,
+                    border = BorderStroke(1.2.dp, NeonMagenta.copy(alpha = 0.75f)),
+                    modifier = Modifier.align(Alignment.CenterHorizontally),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        androidx.compose.material3.CircularProgressIndicator(
+                            color = NeonGold,
+                            strokeWidth = 2.4.dp,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = stringResource(R.string.ai_analyzing_sketch),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = NeonGold,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                }
+            }
+
+            if (uiState.aiSuggestedIdea != null && uiState.livingObject == null && !uiState.isAnalyzingAi) {
+                Surface(
+                    onClick = { viewModel.dismissAiIdea() },
+                    shape = RoundedCornerShape(16.dp),
+                    color = GlassOverlayDark,
+                    border = BorderStroke(1.dp, NeonMagenta.copy(alpha = 0.65f)),
                     modifier = Modifier.align(Alignment.CenterHorizontally),
                 ) {
                     Text(
-                        text = stringResource(R.string.msg_object_hint),
+                        text = stringResource(R.string.ai_idea_prefix, uiState.aiSuggestedIdea ?: ""),
                         style = MaterialTheme.typography.labelSmall,
-                        color = NeonCyan,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                        color = NeonGold,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
                     )
+                }
+            }
+
+            if (uiState.livingObject != null && uiState.lastChallengeScore == null) {
+                val live = uiState.livingObject!!
+                val displayName = live.displayNameArabic?.takeIf { it.isNotBlank() } ?: stringResource(live.shape.labelRes)
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = GlassOverlayDark,
+                    border = BorderStroke(1.dp, if (live.isAiRecognized) NeonMagenta.copy(alpha = 0.6f) else IndigoBorder),
+                    modifier = Modifier.align(Alignment.CenterHorizontally),
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = "${live.shape.emoji} $displayName",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = TextPrimary,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            if (live.isAiRecognized) {
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = stringResource(R.string.ai_badge_label),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = NeonGold,
+                                )
+                            }
+                        }
+                        if (!live.aiFunFact.isNullOrBlank()) {
+                            Text(
+                                text = live.aiFunFact,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = NeonCyan,
+                                textAlign = TextAlign.Center,
+                            )
+                        } else {
+                            Text(
+                                text = stringResource(R.string.msg_object_hint),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = NeonCyan,
+                            )
+                        }
+                    }
                 }
             }
 
@@ -866,6 +963,9 @@ fun StudioScreen(
             ChallengePickerSheet(
                 currentIndex = uiState.challengeIndex,
                 bestScores = settings.bestChallengeScores,
+                isLoadingAiIdea = uiState.isLoadingAiIdea,
+                aiErrorMessage = uiState.aiErrorMessage,
+                onSuggestAiIdea = viewModel::suggestAiChallengeIdea,
                 onSelectChallenge = viewModel::selectChallenge,
                 onDismiss = { viewModel.toggleChallengePicker(false) },
             )

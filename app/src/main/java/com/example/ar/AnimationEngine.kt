@@ -186,7 +186,7 @@ object AnimationEngine {
         // عمق ثلاثي الأبعاد يتحرك بنعومة لإظهار المنظور الحقيقي فوق الطاولة
         var nzDepth = obj.zDepth
         var nvzDepth = obj.vzDepth
-        if (obj.shape != RecognizedShape.HOUSE && obj.shape != RecognizedShape.FLOWER) {
+        if (obj.shape != RecognizedShape.HOUSE && obj.shape != RecognizedShape.FLOWER && obj.shape != RecognizedShape.TREE && obj.shape != RecognizedShape.SNOWMAN) {
             nzDepth += nvzDepth * safeDt
             if (nzDepth > 0.48f) { nzDepth = 0.48f; nvzDepth = -abs(nvzDepth) }
             else if (nzDepth < -0.52f) { nzDepth = -0.52f; nvzDepth = abs(nvzDepth) }
@@ -252,7 +252,11 @@ object AnimationEngine {
         // فحص العوائق الحقيقية من الكاميرا أمام اتجاه حركة المجسم
         if (harmonyEnabled && environment.isAnalyzed && environment.obstacleColumns.size == 12 &&
             obj.shape != RecognizedShape.HOUSE && obj.shape != RecognizedShape.FLOWER &&
-            obj.shape != RecognizedShape.PLANE && obj.shape != RecognizedShape.BIRD
+            obj.shape != RecognizedShape.TREE && obj.shape != RecognizedShape.SNOWMAN &&
+            obj.shape != RecognizedShape.PLANE && obj.shape != RecognizedShape.BIRD &&
+            obj.shape != RecognizedShape.ROCKET && obj.shape != RecognizedShape.BUTTERFLY &&
+            obj.shape != RecognizedShape.SUN && obj.shape != RecognizedShape.STAR &&
+            obj.shape != RecognizedShape.HEART
         ) {
             val lookAheadX = (nx + (if (nvx >= 0f) 92f else -92f)).coerceIn(0f, canvasWidth - 1f)
             val col = ((lookAheadX / canvasWidth.coerceAtLeast(1f)) * 12f).toInt().coerceIn(0, 11)
@@ -420,7 +424,71 @@ object AnimationEngine {
                 }
             }
 
-            RecognizedShape.CREATURE -> {
+            RecognizedShape.ROCKET -> {
+                nx += nvx * 1.15f * boostFactor * safeDt
+                ny = skyY - 12f + sin(newPhase * 2.8f) * 38f
+                if (nx > canvasWidth - marginX * 0.8f && nvx > 0f) { nvx = -abs(nvx); facingRight = false; bounced = true }
+                else if (nx < marginX * 0.8f && nvx < 0f) { nvx = abs(nvx); facingRight = true; bounced = true }
+                if (Random.nextFloat() < 0.55f) {
+                    particles += Particle(
+                        x = nx,
+                        y = ny + 56f,
+                        vx = (Random.nextFloat() - 0.5f) * 30f,
+                        vy = 110f + Random.nextFloat() * 75f,
+                        size = 10f + Random.nextFloat() * 10f,
+                        color = if (Random.nextBoolean()) Color(0xFFFF6B00) else Color(0xFFFFD60A),
+                        alpha = 0.92f,
+                        life = 0f,
+                        maxLife = 0.55f,
+                        kind = ParticleKind.FLAME,
+                    )
+                }
+            }
+
+            RecognizedShape.BUTTERFLY, RecognizedShape.SUN, RecognizedShape.STAR, RecognizedShape.HEART -> {
+                nx += nvx * 0.72f * boostFactor * safeDt
+                ny = skyY + 18f + sin(newPhase * 3.6f) * 34f
+                if (nx > canvasWidth - marginX * 0.85f && nvx > 0f) { nvx = -abs(nvx); facingRight = false; bounced = true }
+                else if (nx < marginX * 0.85f && nvx < 0f) { nvx = abs(nvx); facingRight = true; bounced = true }
+                if (Random.nextFloat() < 0.22f) {
+                    particles += Particle(
+                        x = nx + (Random.nextFloat() - 0.5f) * 44f,
+                        y = ny + (Random.nextFloat() - 0.5f) * 32f,
+                        vx = (Random.nextFloat() - 0.5f) * 32f,
+                        vy = -30f,
+                        size = 8f,
+                        color = if (obj.shape == RecognizedShape.HEART) Color(0xFFFF2E93) else Color(0xFFFFD60A),
+                        alpha = 0.9f,
+                        life = 0f,
+                        maxLife = 0.75f,
+                        kind = ParticleKind.STAR,
+                    )
+                }
+            }
+
+            RecognizedShape.FISH, RecognizedShape.BOAT -> {
+                nx += nvx * 0.78f * boostFactor * safeDt
+                ny = (groundY - 40f) + sin(newPhase * 3.2f) * 20f
+                suspension = sin(newPhase * 4.5f) * 6f
+                if (nx > canvasWidth - marginX && nvx > 0f) { nvx = -abs(nvx); facingRight = false; bounced = true }
+                else if (nx < marginX && nvx < 0f) { nvx = abs(nvx); facingRight = true; bounced = true }
+                if (Random.nextFloat() < 0.22f) {
+                    particles += Particle(
+                        x = if (facingRight) nx - 50f else nx + 50f,
+                        y = ny + (Random.nextFloat() - 0.5f) * 18f,
+                        vx = (Random.nextFloat() - 0.5f) * 22f,
+                        vy = -(42f + Random.nextFloat() * 35f),
+                        size = 8f + Random.nextFloat() * 7f,
+                        color = Color(0xFF00F5D4),
+                        alpha = 0.78f,
+                        life = 0f,
+                        maxLife = 0.95f,
+                        kind = ParticleKind.BUBBLE,
+                    )
+                }
+            }
+
+            RecognizedShape.ROBOT, RecognizedShape.DINOSAUR, RecognizedShape.CROWN, RecognizedShape.TREE, RecognizedShape.SNOWMAN, RecognizedShape.CREATURE -> {
                 nx += nvx * 0.62f * boostFactor * safeDt
                 ny = (groundY - 68f) + sin(newPhase * 3.8f) * 28f
                 suspension = sin(newPhase * 6.5f) * 6f
@@ -578,7 +646,7 @@ object AnimationEngine {
                 RecognizedShape.CAT -> drawCuteCat(obj)
                 RecognizedShape.DOG -> drawPlayfulDog(obj)
                 RecognizedShape.FLOWER -> drawGlowingFlower(obj)
-                RecognizedShape.CREATURE -> drawMagicCreature(obj)
+                else -> drawMagicCreature(obj)
             }
         }
     }
