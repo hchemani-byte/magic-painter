@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.R
 import com.example.ar.AnimationEngine
 import com.example.ar.AppMode
+import com.example.ar.ArAtmosphere
 import com.example.ar.ArabicSpeechManager
 import com.example.ar.BrushStyle
 import com.example.ar.ChallengeTemplate
@@ -61,6 +62,8 @@ data class StudioUiState(
     val preferredRenderStyle: ObjectRenderStyle = ObjectRenderStyle.EXTRUDED_3D,
     val cursorPosition: Offset? = null,
     val livingObject: LivingObject? = null,
+    val companions: List<LivingObject> = emptyList(),
+    val atmosphere: ArAtmosphere = ArAtmosphere.STARS,
     val particles: List<Particle> = emptyList(),
     val challengeIndex: Int = 0,
     val lastChallengeScore: Int? = null,
@@ -108,12 +111,20 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     val uiState: StateFlow<StudioUiState> = _uiState.asStateFlow()
 
     private var strokeIdCounter = 1L
+    private var friendIdCounter = 1L
     private var recordingJob: Job? = null
     private var kidsAutoTransformJob: Job? = null
     private var lastFrameGestureClearMs = 0L
     private var lastObstacleToastMs = 0L
+    private var lastFriendBumpMs = 0L
+    private var atmosphereSpawnAccum = 0f
 
     init {
+        surfaceDetector.onShakeDetected = {
+            viewModelScope.launch(Dispatchers.Main.immediate) {
+                triggerShakeParty()
+            }
+        }
         surfaceDetector.start()
         viewModelScope.launch {
             settings.collect { s ->
@@ -429,6 +440,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 activeStroke = null,
                 redoStack = emptyList(),
                 livingObject = null,
+                companions = emptyList(),
                 particles = emptyList(),
                 kidsCountdownSec = null,
                 lastChallengeScore = null,
@@ -447,8 +459,88 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 strokes = emptyList(),
                 activeStroke = null,
                 livingObject = null,
+                companions = emptyList(),
                 lastChallengeScore = null,
                 activeGesture = HandGesture.DRAW,
+            )
+        }
+    }
+
+    fun addCompanionFriend() {
+        val current = _uiState.value.livingObject ?: return
+        val existing = _uiState.value.companions
+        if (existing.size >= 2) {
+            showToast(appContext.getString(R.string.msg_friends_max))
+            return
+        }
+        soundManager.playClickPop()
+        kidsAutoTransformJob?.cancel()
+        _uiState.update {
+            it.copy(
+                companions = it.companions + current.copy(greetingTimer = 0f),
+                livingObject = null,
+                strokes = emptyList(),
+                activeStroke = null,
+                redoStack = emptyList(),
+                lastChallengeScore = null,
+                activeGesture = HandGesture.DRAW,
+                toastMessage = appContext.getString(R.string.msg_friend_added),
+            )
+        }
+    }
+
+    fun cycleAtmosphere() {
+        soundManager.playClickPop()
+        val entries = ArAtmosphere.entries
+        _uiState.update { state ->
+            val nextIdx = (entries.indexOf(state.atmosphere) + 1) % entries.size
+            state.copy(atmosphere = entries[nextIdx])
+        }
+    }
+
+    fun doTrickSpin() {
+        val obj = _uiState.value.livingObject ?: return
+        soundManager.playFlowerChime()
+        soundManager.vibrateLight()
+        val burst = AnimationEngine.spawnTransformBurst(obj.x, obj.y - obj.jumpHeight, Color(0xFFFFD60A)).take(20)
+        _uiState.update {
+            it.copy(
+                livingObject = obj.copy(
+                    spinTimer = 0.85f,
+                    jumpVelocity = 510f,
+                    boostTimer = 0.9f,
+                ),
+                particles = (it.particles + burst).takeLast(160),
+            )
+        }
+    }
+
+    fun triggerShakeParty() {
+        val state = _uiState.value
+        if (state.livingObject == null && state.companions.isEmpty()) return
+        soundManager.playCelebrationFanfare()
+        val w = state.canvasWidth
+        val h = state.canvasHeight
+        val burst = AnimationEngine.spawnTransformBurst(w * 0.5f, h * 0.48f, Color(0xFFFF2E93)).take(36)
+        viewModelScope.launch {
+            settingsStore.addStars(5)
+        }
+        if (settings.value.voiceEnabled) {
+            speechManager.speakText("ياااي! حفلة قفز سحرية!")
+        }
+        _uiState.update { current ->
+            current.copy(
+                livingObject = current.livingObject?.copy(
+                    jumpVelocity = 560f,
+                    spinTimer = 0.85f,
+                    greetingTimer = 2.6f,
+                    boostTimer = 1.4f,
+                ),
+                companions = current.companions.map { c ->
+                    c.copy(jumpVelocity = 520f, spinTimer = 0.85f, boostTimer = 1.2f)
+                },
+                particles = (current.particles + burst).takeLast(180),
+                toastMessage = appContext.getString(R.string.msg_shake_party),
             )
         }
     }
@@ -520,18 +612,33 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         }
 
         val living = LivingObject(
+            id = friendIdCounter++,
             shape = recognized,
             x = centerX.coerceIn(state.canvasWidth * 0.25f, state.canvasWidth * 0.75f),
             y = centerY.coerceIn(state.canvasHeight * 0.28f, state.canvasHeight * 0.72f),
             vx = speed,
             vy = 0f,
             renderStyle = state.preferredRenderStyle,
+            jumpHeight = 8f,
+            jumpVelocity = 520f, // قفزة ترحيبية حيوية فورية في الفضاء المكتشف!
+            nextJumpTimer = 1.6f,
+            greetingTimer = 4.2f, // عرض فقاعة الترحيب «مرحباً بك يا صديقي»
             recognitionConfidence = recognition.confidence,
             accentColor = state.selectedColor,
             sourceStrokes = strokes,
             transformProgress = 0.05f,
             spawnPulse = 1f,
         )
+
+        val earnedStars = when {
+            accuracy != null && accuracy >= 85 -> 40
+            accuracy != null && accuracy >= 70 -> 25
+            accuracy != null -> 15
+            else -> 10
+        }
+        viewModelScope.launch {
+            settingsStore.addStars(earnedStars)
+        }
 
         val burst = AnimationEngine.spawnTransformBurst(centerX, centerY, state.selectedColor)
         if (accuracy != null && accuracy >= 80) {
@@ -549,22 +656,22 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         }
 
         val shapeLabel = appContext.getString(recognized.labelRes)
-        // نطق اسم الشكل باللغة العربية فور انتهاء نغمة التحويل السحري
+        // نطق الترحيب «مرحباً بك يا صديقي» مع اسم الشكل باللغة العربية فور التحويل السحري
         viewModelScope.launch {
-            delay(460L)
+            delay(360L)
             if (settings.value.voiceEnabled) {
-                speechManager.speakShapeName(shapeLabel)
+                speechManager.speakShapeName(shapeLabel, includeGreeting = true)
             }
         }
 
         if (recognized == RecognizedShape.CAR) {
             viewModelScope.launch {
-                delay(180L)
+                delay(160L)
                 soundManager.playEngineRev()
             }
         } else {
             viewModelScope.launch {
-                delay(200L)
+                delay(180L)
                 soundManager.playSoundForShape(recognized)
             }
         }
@@ -599,20 +706,38 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     fun speakCurrentShape() {
         val obj = _uiState.value.livingObject ?: return
         val label = appContext.getString(obj.shape.labelRes)
-        speechManager.speakShapeName(label, withPrefix = false)
+        speechManager.speakShapeName(label, includeGreeting = true)
         soundManager.vibrateLight()
+        _uiState.update {
+            it.copy(livingObject = obj.copy(greetingTimer = 3.8f, jumpVelocity = 440f))
+        }
     }
 
     fun onLivingObjectTap(tapOffset: Offset) {
         val obj = _uiState.value.livingObject ?: return
-        val dist = hypot(tapOffset.x - obj.x, tapOffset.y - obj.y)
+        val dist = hypot(tapOffset.x - obj.x, tapOffset.y - (obj.y - obj.jumpHeight))
         if (dist <= 165f * obj.scale) {
             soundManager.playSoundForShape(obj.shape)
-            val burst = AnimationEngine.spawnTransformBurst(obj.x, obj.y, obj.accentColor).take(16)
+            val burst = AnimationEngine.spawnTransformBurst(obj.x, obj.y - obj.jumpHeight, obj.accentColor).take(16)
             _uiState.update {
                 it.copy(
-                    livingObject = obj.copy(suspensionOffset = -22f, boostTimer = 1.0f),
-                    particles = (it.particles + burst).takeLast(140),
+                    livingObject = obj.copy(
+                        suspensionOffset = -14f,
+                        jumpVelocity = 500f,
+                        spinTimer = 0.85f,
+                        boostTimer = 1.0f,
+                    ),
+                    particles = (it.particles + burst).takeLast(160),
+                )
+            }
+        } else {
+            // لمس أي مكان في ساحة اللعب ينشر شرارات مرحة ويدعو الكائن للركض نحوه!
+            soundManager.playClickPop()
+            val burst = AnimationEngine.spawnTransformBurst(tapOffset.x, tapOffset.y, Color(0xFF00F5D4)).take(12)
+            _uiState.update {
+                it.copy(
+                    livingObject = obj.copy(attractTargetX = tapOffset.x, jumpVelocity = obj.jumpVelocity.coerceAtLeast(320f)),
+                    particles = (it.particles + burst).takeLast(160),
                 )
             }
         }
@@ -670,24 +795,42 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     fun stepAnimationFrame(dtSeconds: Float) {
         val state = _uiState.value
-        if (state.livingObject == null && state.particles.isEmpty()) return
+        val hasAtmosphere = state.atmosphere != ArAtmosphere.NONE
+        if (state.livingObject == null && state.companions.isEmpty() && state.particles.isEmpty() && !hasAtmosphere) return
 
         var updatedParticles = AnimationEngine.stepParticles(state.particles, dtSeconds)
-        var updatedObj = state.livingObject
+        if (hasAtmosphere && (state.livingObject != null || state.companions.isNotEmpty())) {
+            atmosphereSpawnAccum += dtSeconds
+            if (atmosphereSpawnAccum >= 0.14f) {
+                atmosphereSpawnAccum = 0f
+                AnimationEngine.spawnAtmosphereParticle(
+                    atmosphere = state.atmosphere,
+                    canvasWidth = state.canvasWidth,
+                    canvasHeight = state.canvasHeight,
+                )?.let { p ->
+                    updatedParticles = (updatedParticles + p).takeLast(175)
+                }
+            }
+        }
 
+        val env = state.environmentState
+        val harmony = settings.value.environmentBlendingEnabled
+        val horizon = surfaceState.value.horizonRatio
+
+        var updatedObj = state.livingObject
         if (updatedObj != null) {
             val result = AnimationEngine.stepLivingObject(
                 obj = updatedObj,
                 dt = dtSeconds,
                 canvasWidth = state.canvasWidth,
                 canvasHeight = state.canvasHeight,
-                surfaceHorizonRatio = surfaceState.value.horizonRatio,
-                environment = state.environmentState,
-                harmonyEnabled = settings.value.environmentBlendingEnabled,
+                surfaceHorizonRatio = horizon,
+                environment = env,
+                harmonyEnabled = harmony,
             )
             updatedObj = result.obj
             if (result.spawnedParticles.isNotEmpty()) {
-                updatedParticles = (updatedParticles + result.spawnedParticles).takeLast(140)
+                updatedParticles = (updatedParticles + result.spawnedParticles).takeLast(175)
             }
             if (result.collidedEdge) {
                 soundManager.playCollisionBounce()
@@ -704,8 +847,53 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             }
         }
 
+        // تحريك جميع الأصدقاء المرافقين + تفاعلهم عند التلاقي مع الشكل الرئيسي!
+        var updatedCompanions = state.companions.map { companion ->
+            val res = AnimationEngine.stepLivingObject(
+                obj = companion,
+                dt = dtSeconds,
+                canvasWidth = state.canvasWidth,
+                canvasHeight = state.canvasHeight,
+                surfaceHorizonRatio = horizon,
+                environment = env,
+                harmonyEnabled = harmony,
+            )
+            if (res.spawnedParticles.isNotEmpty()) {
+                updatedParticles = (updatedParticles + res.spawnedParticles).takeLast(175)
+            }
+            res.obj
+        }
+
+        if (updatedObj != null && updatedCompanions.isNotEmpty()) {
+            val now = System.currentTimeMillis()
+            if (now - lastFriendBumpMs > 2200L) {
+                val main = updatedObj
+                val bumpedIdx = updatedCompanions.indexOfFirst { c ->
+                    hypot(c.x - main.x, c.y - main.y) < 105f
+                }
+                if (bumpedIdx >= 0) {
+                    lastFriendBumpMs = now
+                    val friend = updatedCompanions[bumpedIdx]
+                    updatedObj = main.copy(jumpVelocity = 420f, vx = -main.vx)
+                    updatedCompanions = updatedCompanions.toMutableList().apply {
+                        this[bumpedIdx] = friend.copy(jumpVelocity = 420f, vx = -friend.vx)
+                    }
+                    updatedParticles = (updatedParticles + AnimationEngine.spawnTransformBurst(
+                        (main.x + friend.x) * 0.5f,
+                        (main.y + friend.y) * 0.5f,
+                        Color(0xFFFF2E93),
+                    ).take(12)).takeLast(175)
+                    soundManager.playClickPop()
+                }
+            }
+        }
+
         _uiState.update {
-            it.copy(livingObject = updatedObj, particles = updatedParticles)
+            it.copy(
+                livingObject = updatedObj,
+                companions = updatedCompanions,
+                particles = updatedParticles,
+            )
         }
     }
 

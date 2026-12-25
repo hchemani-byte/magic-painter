@@ -126,14 +126,15 @@ object Shape3DRenderer {
         val depthPersp = (1f + obj.zDepth * 0.24f).coerceIn(0.68f, 1.26f)
         val popScale = elasticPop(obj.transformProgress) * obj.scale * depthPersp
         val cx = obj.x + anchorOffset.x
-        val cy = obj.y + anchorOffset.y + obj.suspensionOffset
+        val baseY = obj.y + anchorOffset.y
+        val cy = baseY + obj.suspensionOffset - obj.jumpHeight
 
         val groundY = when (obj.shape) {
-            RecognizedShape.BIRD, RecognizedShape.PLANE -> obj.y + anchorOffset.y + 150f * popScale
-            RecognizedShape.CREATURE -> obj.y + anchorOffset.y + 88f * popScale
-            else -> obj.y + anchorOffset.y + 62f * popScale
+            RecognizedShape.BIRD, RecognizedShape.PLANE -> baseY + 150f * popScale
+            RecognizedShape.CREATURE -> baseY + 88f * popScale
+            else -> baseY + 62f * popScale
         }
-        val elevation = (groundY - (cy + 58f * popScale)).coerceAtLeast(0f)
+        val elevation = (groundY - (cy + 58f * popScale)).coerceAtLeast(0f) + obj.jumpHeight * 0.65f
 
         drawEnvironmentCastShadow(
             cx = cx,
@@ -175,8 +176,10 @@ object Shape3DRenderer {
         val halfW = (srcW * normScale * 0.5f).coerceIn(30f, 92f)
         val halfH = (srcH * normScale * 0.5f).coerceIn(26f, 82f)
 
-        // دوران ثلاثي الأبعاد حي وواقعي يستجيب للاتجاه والحركة والطفو
-        val yaw = obj.yawRad + sin(obj.phase * 1.4f) * 0.22f
+        // دوران ثلاثي الأبعاد حي وواقعي يستجيب للاتجاه والحركة والطفو + حركة الشقلبة 360°
+        val spinProgress = if (obj.spinTimer > 0f) (1f - (obj.spinTimer / 0.85f).coerceIn(0f, 1f)) else 0f
+        val spinAngle = spinProgress * (2f * PI.toFloat())
+        val yaw = obj.yawRad + sin(obj.phase * 1.4f) * 0.22f + spinAngle
         val pitch = obj.pitchRad + sin(obj.phase * 2.1f) * 0.08f
         val roll = when (obj.shape) {
             RecognizedShape.PLANE -> sin(obj.phase * 2.4f) * 0.14f
@@ -184,7 +187,7 @@ object Shape3DRenderer {
             RecognizedShape.FLOWER -> sin(obj.phase * 2.8f) * 0.11f
             RecognizedShape.CAR -> sin(obj.phase * 12f) * 0.025f
             else -> sin(obj.phase * 3.0f) * 0.045f
-        }
+        } + sin(spinAngle) * 0.35f
         val flipSign = if (obj.facingRight) 1f else -1f
 
         // سمك المجسم ثلاثي الأبعاد (يختلف قليلاً حسب نوع الشكل لإحساس واقعي)

@@ -64,9 +64,17 @@ class ArabicSpeechManager(context: Context) : TextToSpeech.OnInitListener {
         }
     }
 
-    fun speakShapeName(shapeLabelArabic: String, withPrefix: Boolean = true) {
+    fun speakShapeName(
+        shapeLabelArabic: String,
+        withPrefix: Boolean = true,
+        includeGreeting: Boolean = false,
+    ) {
         if (!voiceEnabled || shapeLabelArabic.isBlank()) return
-        val phrase = if (withPrefix) "رائع! تعرفت عليه، إنه $shapeLabelArabic" else shapeLabelArabic
+        val phrase = when {
+            includeGreeting -> "مرحباً بك يا صديقي! أنا $shapeLabelArabic"
+            withPrefix -> "رائع! تعرفت عليه، إنه $shapeLabelArabic"
+            else -> shapeLabelArabic
+        }
         if (!isReady) {
             pendingUtterance = phrase
             return

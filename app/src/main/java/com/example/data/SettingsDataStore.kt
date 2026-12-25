@@ -23,6 +23,7 @@ data class UserSettings(
     val cameraDimLevel: Float = 0.14f,
     val onboardingCompleted: Boolean = false,
     val bestChallengeScores: Map<String, Int> = emptyMap(),
+    val totalStars: Int = 0,
 )
 
 class SettingsDataStore(private val context: Context) {
@@ -38,6 +39,7 @@ class SettingsDataStore(private val context: Context) {
         val CAMERA_DIM = floatPreferencesKey("camera_dim_level")
         val ONBOARDING_DONE = booleanPreferencesKey("onboarding_completed")
         val BEST_SCORES = stringPreferencesKey("best_challenge_scores")
+        val TOTAL_STARS = androidx.datastore.preferences.core.intPreferencesKey("total_stars")
     }
 
     val settingsFlow: Flow<UserSettings> = context.dataStore.data.map { prefs ->
@@ -53,6 +55,7 @@ class SettingsDataStore(private val context: Context) {
             cameraDimLevel = prefs[Keys.CAMERA_DIM] ?: 0.14f,
             onboardingCompleted = prefs[Keys.ONBOARDING_DONE] ?: false,
             bestChallengeScores = decodeScores(prefs[Keys.BEST_SCORES]),
+            totalStars = prefs[Keys.TOTAL_STARS] ?: 0,
         )
     }
 
@@ -104,6 +107,14 @@ class SettingsDataStore(private val context: Context) {
                 current[shapeKey] = score
                 prefs[Keys.BEST_SCORES] = encodeScores(current)
             }
+        }
+    }
+
+    suspend fun addStars(delta: Int) {
+        if (delta <= 0) return
+        context.dataStore.edit { prefs ->
+            val prev = prefs[Keys.TOTAL_STARS] ?: 0
+            prefs[Keys.TOTAL_STARS] = (prev + delta).coerceAtMost(99999)
         }
     }
 

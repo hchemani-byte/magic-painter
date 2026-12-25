@@ -46,7 +46,15 @@ class SurfaceDetector(private val context: Context) : SensorEventListener {
     var isRotatingFast: Boolean = false
         private set
 
+    @Volatile
+    var onShakeDetected: (() -> Unit)? = null
+
     private var lastGyroFastMs = 0L
+    private var lastShakeMs = 0L
+    private var prevAccelMag = 9.81f
+    private val shakeAccelSensor: Sensor? =
+        sensorManager?.getDefaultSensor(Sensor.TYPE_LINEAR_ACCELERATION)
+            ?: sensorManager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
 
     fun start() {
         gravitySensor?.let {
@@ -54,6 +62,9 @@ class SurfaceDetector(private val context: Context) : SensorEventListener {
         }
         gyroSensor?.let {
             sensorManager?.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME)
+        }
+        if (shakeAccelSensor != null && shakeAccelSensor != gravitySensor) {
+            sensorManager?.registerListener(this, shakeAccelSensor, SensorManager.SENSOR_DELAY_GAME)
         }
         // إذا لم تتوفر مستشعرات (مثلاً في بعض المحاكيات)، نبقي السطح الافتراضي مفعلاً بسلاسة
         if (gravitySensor == null) {
@@ -74,7 +85,38 @@ class SurfaceDetector(private val context: Context) : SensorEventListener {
     override fun onSensorChanged(event: SensorEvent) {
         val rotation = displayManager?.getDisplay(Display.DEFAULT_DISPLAY)?.rotation ?: Surface.ROTATION_0
         when (event.sensor.type) {
+            Sensor.TYPE_LINEAR_ACCELERATION -> {
+                val mag = sqrt(
+                    event.values[0] * event.values[0] +
+                        event.values[1] * event.values[1] +
+                        event.values[2] * event.values[2],
+                )
+                if (mag > 11.5f) {
+                    val now = System.currentTimeMillis()
+                    if (now - lastShakeMs > 1800L) {
+                        lastShakeMs = now
+                        onShakeDetected?.invoke()
+                    }
+                }
+            }
+
             Sensor.TYPE_GRAVITY, Sensor.TYPE_ACCELEROMETER -> {
+                if (event.sensor.type == Sensor.TYPE_ACCELEROMETER) {
+                    val mag = sqrt(
+                        event.values[0] * event.values[0] +
+                            event.values[1] * event.values[1] +
+                            event.values[2] * event.values[2],
+                    )
+                    val delta = abs(mag - prevAccelMag)
+                    prevAccelMag = mag
+                    if (delta > 11.5f) {
+                        val now = System.currentTimeMillis()
+                        if (now - lastShakeMs > 1800L) {
+                            lastShakeMs = now
+                            onShakeDetected?.invoke()
+                        }
+                    }
+                }
                 val (gx, gy, gz) = remapAxes(event.values[0], event.values[1], event.values[2], rotation)
                 val targetTiltX = (-gx / 9.81f).coerceIn(-1f, 1f)
                 val targetTiltY = (gy / 9.81f).coerceIn(-1f, 1f)

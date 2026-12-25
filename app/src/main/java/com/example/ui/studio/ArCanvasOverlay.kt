@@ -145,8 +145,13 @@ fun ArCanvasOverlay(
             }
         }
 
-        uiState.livingObject?.let { living ->
-            drawLivingObject(living, anchor, env, environmentHarmonyEnabled)
+        // رسم جميع الأصدقاء (المرافقين + الشكل الرئيسي) مرتبين حسب العمق zDepth
+        val allCharacters = buildList {
+            addAll(uiState.companions)
+            uiState.livingObject?.let { add(it) }
+        }.sortedBy { it.zDepth }
+        allCharacters.forEach { character ->
+            drawLivingObject(character, anchor, env, environmentHarmonyEnabled)
         }
 
         uiState.particles.forEach { p ->
@@ -374,6 +379,22 @@ private fun DrawScope.drawParticle(p: Particle) {
         }
         ParticleKind.SMOKE, ParticleKind.DUST -> {
             drawCircle(color = c.copy(alpha = p.alpha * 0.52f), radius = p.size, center = Offset(p.x, p.y))
+        }
+        ParticleKind.BUBBLE -> {
+            drawCircle(color = c.copy(alpha = p.alpha * 0.22f), radius = p.size, center = Offset(p.x, p.y))
+            drawCircle(color = c.copy(alpha = p.alpha * 0.85f), radius = p.size, center = Offset(p.x, p.y), style = Stroke(width = 2.6f))
+            drawCircle(color = Color.White.copy(alpha = p.alpha * 0.82f), radius = p.size * 0.26f, center = Offset(p.x - p.size * 0.34f, p.y - p.size * 0.34f))
+        }
+        ParticleKind.SNOW -> {
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color.White.copy(alpha = p.alpha), Color.Transparent),
+                    center = Offset(p.x, p.y),
+                    radius = p.size * 1.4f,
+                ),
+                radius = p.size * 1.4f,
+                center = Offset(p.x, p.y),
+            )
         }
         else -> {
             drawCircle(color = c, radius = p.size * 0.6f, center = Offset(p.x, p.y))

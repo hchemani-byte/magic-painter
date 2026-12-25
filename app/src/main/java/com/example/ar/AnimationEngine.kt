@@ -92,6 +92,69 @@ object AnimationEngine {
         )
     }
 
+    fun spawnAtmosphereParticle(
+        atmosphere: ArAtmosphere,
+        canvasWidth: Float,
+        canvasHeight: Float,
+    ): Particle? {
+        val w = canvasWidth.coerceAtLeast(300f)
+        val h = canvasHeight.coerceAtLeast(400f)
+        val rainbow = listOf(Color(0xFF00F5D4), Color(0xFFFFD60A), Color(0xFFFF2E93), Color(0xFF70FF00), Color(0xFF3A86FF))
+        return when (atmosphere) {
+            ArAtmosphere.NONE -> null
+            ArAtmosphere.STARS -> Particle(
+                x = Random.nextFloat() * w,
+                y = Random.nextFloat() * h * 0.72f,
+                vx = (Random.nextFloat() - 0.5f) * 28f,
+                vy = -(22f + Random.nextFloat() * 38f),
+                size = 7f + Random.nextFloat() * 9f,
+                color = if (Random.nextBoolean()) Color(0xFFFFD60A) else Color(0xFF00F5D4),
+                alpha = 0.92f,
+                life = 0f,
+                maxLife = 1.6f + Random.nextFloat() * 1.1f,
+                rotation = Random.nextFloat() * 360f,
+                kind = ParticleKind.STAR,
+            )
+            ArAtmosphere.BUBBLES -> Particle(
+                x = Random.nextFloat() * w,
+                y = h * 0.88f,
+                vx = (Random.nextFloat() - 0.5f) * 44f,
+                vy = -(78f + Random.nextFloat() * 68f),
+                size = 12f + Random.nextFloat() * 18f,
+                color = rainbow[Random.nextInt(rainbow.size)],
+                alpha = 0.78f,
+                life = 0f,
+                maxLife = 2.6f + Random.nextFloat() * 1.4f,
+                kind = ParticleKind.BUBBLE,
+            )
+            ArAtmosphere.SNOW -> Particle(
+                x = Random.nextFloat() * w,
+                y = 40f,
+                vx = (Random.nextFloat() - 0.5f) * 34f,
+                vy = 62f + Random.nextFloat() * 58f,
+                size = 5f + Random.nextFloat() * 7f,
+                color = Color(0xFFEAF6FF),
+                alpha = 0.88f,
+                life = 0f,
+                maxLife = 3.2f + Random.nextFloat() * 1.4f,
+                kind = ParticleKind.SNOW,
+            )
+            ArAtmosphere.CONFETTI -> Particle(
+                x = Random.nextFloat() * w,
+                y = 30f,
+                vx = (Random.nextFloat() - 0.5f) * 75f,
+                vy = 115f + Random.nextFloat() * 95f,
+                size = 10f + Random.nextFloat() * 8f,
+                color = rainbow[Random.nextInt(rainbow.size)],
+                alpha = 0.95f,
+                life = 0f,
+                maxLife = 2.2f + Random.nextFloat() * 1.0f,
+                rotation = Random.nextFloat() * 360f,
+                kind = ParticleKind.CONFETTI,
+            )
+        }
+    }
+
     data class PhysicsStepResult(
         val obj: LivingObject,
         val spawnedParticles: List<Particle>,
@@ -139,10 +202,52 @@ object AnimationEngine {
         var facingRight = obj.facingRight
         var wheelRot = obj.wheelRotation
         var suspension = obj.suspensionOffset
+        var jumpH = obj.jumpHeight
+        var jumpV = obj.jumpVelocity
+        var nextJumpT = obj.nextJumpTimer - safeDt
+        val spinT = (obj.spinTimer - safeDt).coerceAtLeast(0f)
+        val greetingT = (obj.greetingTimer - safeDt).coerceAtLeast(0f)
+        var attractX = obj.attractTargetX
         var bounced = false
         var avoidedObstacle = false
         var bounceCount = obj.bounceCount
         val particles = mutableListOf<Particle>()
+
+        // انجذاب لطيف نحو النقطة التي لمسها الطفل في ساحة اللعب
+        if (attractX != null) {
+            val dx = attractX - nx
+            if (abs(dx) < 36f) {
+                attractX = null
+            } else {
+                nvx = if (dx > 0f) abs(nvx).coerceAtLeast(155f) else -abs(nvx).coerceAtLeast(155f)
+                facingRight = dx > 0f
+            }
+        }
+
+        // فيزياء القفز بالجاذبية داخل الفضاء الذي تم التعرّف عليه
+        val gravity = 1120f
+        if (jumpH > 0f || jumpV > 0f) {
+            jumpH += jumpV * safeDt
+            jumpV -= gravity * safeDt
+            if (jumpH <= 0f) {
+                jumpH = 0f
+                if (jumpV < -120f) {
+                    particles += spawnDustBurst(nx, groundY + 38f, 7)
+                }
+                jumpV = 0f
+                suspension = 8f
+            }
+        } else if (nextJumpT <= 0f) {
+            // قفزة مرحة متكررة في الفضاء المكتشف مع ومضة شرارات خفيفة
+            jumpV = when (obj.shape) {
+                RecognizedShape.HOUSE -> 250f
+                RecognizedShape.FLOWER -> 270f
+                RecognizedShape.CAR -> 380f
+                else -> 430f
+            }
+            nextJumpT = 1.65f + Random.nextFloat() * 1.45f
+            particles += spawnDustBurst(nx, groundY + 36f, 5)
+        }
 
         // فحص العوائق الحقيقية من الكاميرا أمام اتجاه حركة المجسم
         if (harmonyEnabled && environment.isAnalyzed && environment.obstacleColumns.size == 12 &&
@@ -266,13 +371,18 @@ object AnimationEngine {
             }
 
             RecognizedShape.HOUSE -> {
-                nx += (canvasWidth * 0.5f - nx) * (safeDt * 4f)
+                nx += nvx * 0.24f * boostFactor * safeDt
                 ny += (groundY - 12f - ny) * (safeDt * 5f)
                 suspension = sin(newPhase * 2.5f) * 2.5f
+                if (nx > canvasWidth - marginX && nvx > 0f) {
+                    nvx = -abs(nvx); facingRight = false; bounced = true
+                } else if (nx < marginX && nvx < 0f) {
+                    nvx = abs(nvx); facingRight = true; bounced = true
+                }
                 if (Random.nextFloat() < 0.22f) {
                     particles += Particle(
                         x = nx + 42f,
-                        y = ny - 102f,
+                        y = ny - jumpH - 102f,
                         vx = 18f + Random.nextFloat() * 16f,
                         vy = -(48f + Random.nextFloat() * 35f),
                         size = 11f + Random.nextFloat() * 12f,
@@ -286,13 +396,18 @@ object AnimationEngine {
             }
 
             RecognizedShape.FLOWER -> {
-                nx += (canvasWidth * 0.5f - nx) * (safeDt * 4f)
+                nx += nvx * 0.28f * boostFactor * safeDt
                 ny += (groundY - 8f - ny) * (safeDt * 5f)
                 suspension = sin(newPhase * 3.0f) * 4f
+                if (nx > canvasWidth - marginX && nvx > 0f) {
+                    nvx = -abs(nvx); facingRight = false; bounced = true
+                } else if (nx < marginX && nvx < 0f) {
+                    nvx = abs(nvx); facingRight = true; bounced = true
+                }
                 if (Random.nextFloat() < 0.16f) {
                     particles += Particle(
                         x = nx + (Random.nextFloat() - 0.5f) * 70f,
-                        y = ny - 75f,
+                        y = ny - jumpH - 75f,
                         vx = (Random.nextFloat() - 0.5f) * 26f,
                         vy = -(30f + Random.nextFloat() * 30f),
                         size = 7f,
@@ -352,6 +467,12 @@ object AnimationEngine {
                 phase = newPhase,
                 wheelRotation = wheelRot,
                 suspensionOffset = suspension,
+                jumpHeight = jumpH,
+                jumpVelocity = jumpV,
+                nextJumpTimer = nextJumpT,
+                spinTimer = spinT,
+                greetingTimer = greetingT,
+                attractTargetX = attractX,
                 bounceCount = bounceCount,
                 headlightsOn = headlightsBlink,
                 boostTimer = boost,
@@ -374,10 +495,16 @@ object AnimationEngine {
                 ParticleKind.SMOKE -> -28f
                 ParticleKind.STAR -> 10f
                 ParticleKind.DUST -> -8f
+                ParticleKind.BUBBLE -> -24f
+                ParticleKind.SNOW -> 12f
+                ParticleKind.CONFETTI -> 65f
                 else -> 240f
             }
+            val wobbleX = if (p.kind == ParticleKind.BUBBLE || p.kind == ParticleKind.SNOW) {
+                sin((newLife * 5f + p.rotation).toDouble()).toFloat() * 24f * safeDt
+            } else 0f
             p.copy(
-                x = p.x + p.vx * safeDt,
+                x = p.x + p.vx * safeDt + wobbleX,
                 y = p.y + p.vy * safeDt,
                 vy = p.vy + gravity * safeDt,
                 size = if (p.kind == ParticleKind.SMOKE || p.kind == ParticleKind.DUST) p.size + safeDt * 18f else p.size,
@@ -407,18 +534,19 @@ object AnimationEngine {
         val depthPersp = (1f + obj.zDepth * 0.22f).coerceIn(0.72f, 1.24f)
         val popScale = elasticPop(obj.transformProgress) * obj.scale * depthPersp
         val cx = obj.x + anchorOffset.x
-        val cy = obj.y + anchorOffset.y
+        val baseGroundY = obj.y + anchorOffset.y
+        val cy = baseGroundY - obj.jumpHeight
 
-        // ظل ناعم واقعي موجّه عكس إضاءة الغرفة الفعلية
+        // ظل ناعم واقعي يبقى ثابتاً فوق السطح أثناء قفز الشكل في الهواء
         val shadowY = when (obj.shape) {
-            RecognizedShape.BIRD, RecognizedShape.PLANE -> cy + 160f * popScale
-            RecognizedShape.CREATURE -> cy + 92f * popScale
-            else -> cy + 56f * popScale
+            RecognizedShape.BIRD, RecognizedShape.PLANE -> baseGroundY + 160f * popScale
+            RecognizedShape.CREATURE -> baseGroundY + 92f * popScale
+            else -> baseGroundY + 56f * popScale
         }
         val elevation = when (obj.shape) {
-            RecognizedShape.BIRD, RecognizedShape.PLANE -> 120f
-            RecognizedShape.CREATURE -> 50f
-            else -> abs(obj.suspensionOffset)
+            RecognizedShape.BIRD, RecognizedShape.PLANE -> 120f + obj.jumpHeight
+            RecognizedShape.CREATURE -> 50f + obj.jumpHeight
+            else -> abs(obj.suspensionOffset) + obj.jumpHeight
         }
         with(Shape3DRenderer) {
             drawEnvironmentCastShadow(
@@ -432,8 +560,10 @@ object AnimationEngine {
             )
         }
 
+        val spinDeg = if (obj.spinTimer > 0f) (1f - (obj.spinTimer / 0.85f).coerceIn(0f, 1f)) * 360f else 0f
         withTransform({
             translate(left = cx, top = cy)
+            if (spinDeg != 0f) rotate(degrees = if (obj.facingRight) spinDeg else -spinDeg, pivot = Offset.Zero)
             scale(
                 scaleX = if (obj.facingRight) popScale else -popScale,
                 scaleY = popScale,

@@ -95,7 +95,16 @@ data class ShapeRecognitionResult(
     val confidence: Float,
 )
 
+enum class ArAtmosphere(@StringRes val labelRes: Int) {
+    NONE(R.string.atmosphere_none),
+    STARS(R.string.atmosphere_stars),
+    BUBBLES(R.string.atmosphere_bubbles),
+    SNOW(R.string.atmosphere_snow),
+    CONFETTI(R.string.atmosphere_confetti),
+}
+
 data class LivingObject(
+    val id: Long = 1L,
     val shape: RecognizedShape,
     val x: Float,
     val y: Float,
@@ -111,6 +120,12 @@ data class LivingObject(
     val phase: Float = 0f,
     val wheelRotation: Float = 0f,
     val suspensionOffset: Float = 0f,
+    val jumpHeight: Float = 0f,       // ارتفاع القفزة فوق السطح الحقيقي (>= 0)
+    val jumpVelocity: Float = 0f,     // سرعة القفز الرأسية
+    val nextJumpTimer: Float = 1.4f,  // عداد القفزة التالية داخل الفضاء
+    val spinTimer: Float = 0f,        // عداد حركة الشقلبة / الرقصة 360 درجة
+    val greetingTimer: Float = 0f,    // مدة عرض فقاعة الترحيب «مرحباً بك يا صديقي»
+    val attractTargetX: Float? = null, // نقطة ينجذب إليها الكائن عند لمس الطفل للشاشة
     val bounceCount: Int = 0,
     val headlightsOn: Boolean = true,
     val boostTimer: Float = 0f,
@@ -121,7 +136,7 @@ data class LivingObject(
     val spawnPulse: Float = 1f,
 )
 
-enum class ParticleKind { SPARK, STAR, SMOKE, DUST, CONFETTI, FLAME }
+enum class ParticleKind { SPARK, STAR, SMOKE, DUST, CONFETTI, FLAME, BUBBLE, SNOW }
 
 data class Particle(
     val x: Float,

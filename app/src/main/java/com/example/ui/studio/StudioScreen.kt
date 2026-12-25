@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -49,6 +50,7 @@ import androidx.compose.material.icons.rounded.Cameraswitch
 import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.GroupAdd
 import androidx.compose.material.icons.rounded.GridOn
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Palette
@@ -57,12 +59,15 @@ import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.RecordVoiceOver
+import androidx.compose.material.icons.rounded.RotateRight
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.ViewInAr
+import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -91,6 +96,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -140,8 +146,8 @@ fun StudioScreen(
     }
 
     // حلقة حركة وفيزياء بسرعة 60 إطار/ثانية
-    LaunchedEffect(uiState.livingObject != null, uiState.particles.isNotEmpty()) {
-        if (uiState.livingObject != null || uiState.particles.isNotEmpty()) {
+    LaunchedEffect(uiState.livingObject != null, uiState.companions.isNotEmpty(), uiState.particles.isNotEmpty(), uiState.atmosphere) {
+        if (uiState.livingObject != null || uiState.companions.isNotEmpty() || uiState.particles.isNotEmpty()) {
             var lastNanos = 0L
             while (true) {
                 withFrameNanos { frameNanos ->
@@ -193,6 +199,28 @@ fun StudioScreen(
             modifier = Modifier.fillMaxSize(),
         )
 
+        // 2.5 فقاعة ترحيب كرتونية عائمة تتحرك فوق الشكل أثناء قفزه عند التحويل
+        val greetingObj = uiState.livingObject
+        if (greetingObj != null && greetingObj.greetingTimer > 0f) {
+            val bubbleX = (greetingObj.x - 120f).coerceIn(16f, (uiState.canvasWidth - 260f).coerceAtLeast(16f)).toInt()
+            val bubbleY = (greetingObj.y - greetingObj.jumpHeight - 150f * greetingObj.scale).coerceIn(160f, (uiState.canvasHeight - 260f).coerceAtLeast(160f)).toInt()
+            Surface(
+                shape = RoundedCornerShape(22.dp),
+                color = NeonGold,
+                border = BorderStroke(2.dp, Color.White),
+                shadowElevation = 8.dp,
+                modifier = Modifier.offset { IntOffset(bubbleX, bubbleY) },
+            ) {
+                Text(
+                    text = stringResource(R.string.greeting_friend),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MidnightDeep,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+            }
+        }
+
         // 3. بطاقة إذن الكاميرا
         if (!hasCameraPermission && !dismissedPermissionCard) {
             CameraPermissionOverlay(
@@ -241,31 +269,57 @@ fun StudioScreen(
                     }
                 }
 
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (hasCameraPermission) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        // عدّاد نجوم الأطفال المحفوظة
+                        Surface(
+                            shape = RoundedCornerShape(20.dp),
+                            color = GlassOverlayDark,
+                            border = BorderStroke(1.dp, NeonGold.copy(alpha = 0.55f)),
+                            modifier = Modifier.testTag("kids_stars_badge"),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Star,
+                                    contentDescription = null,
+                                    tint = NeonGold,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                Spacer(modifier = Modifier.width(3.dp))
+                                Text(
+                                    text = "${settings.totalStars}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = NeonGold,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                        }
+                        if (hasCameraPermission) {
+                            GlassCircleButton(
+                                icon = Icons.Rounded.Cameraswitch,
+                                contentDescription = stringResource(R.string.action_flip_camera),
+                                tag = "flip_camera_button",
+                                onClick = { viewModel.toggleCameraFacing() },
+                            )
+                        }
                         GlassCircleButton(
-                            icon = Icons.Rounded.Cameraswitch,
-                            contentDescription = stringResource(R.string.action_flip_camera),
-                            tag = "flip_camera_button",
-                            onClick = { viewModel.toggleCameraFacing() },
+                            icon = Icons.Rounded.PhotoLibrary,
+                            contentDescription = stringResource(R.string.action_gallery),
+                            tag = "open_gallery_button",
+                            onClick = onOpenGallery,
+                        )
+                        GlassCircleButton(
+                            icon = Icons.Rounded.Settings,
+                            contentDescription = stringResource(R.string.action_settings),
+                            tag = "open_settings_button",
+                            onClick = onOpenSettings,
                         )
                     }
-                    GlassCircleButton(
-                        icon = Icons.Rounded.PhotoLibrary,
-                        contentDescription = stringResource(R.string.action_gallery),
-                        tag = "open_gallery_button",
-                        onClick = onOpenGallery,
-                    )
-                    GlassCircleButton(
-                        icon = Icons.Rounded.Settings,
-                        contentDescription = stringResource(R.string.action_settings),
-                        tag = "open_settings_button",
-                        onClick = onOpenSettings,
-                    )
-                }
             }
 
             Row(
@@ -339,6 +393,32 @@ fun StudioScreen(
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
                                 text = stringResource(uiState.currentChallenge.shape.labelRes),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = TextPrimary,
+                            )
+                        }
+                    }
+                } else if (uiState.livingObject != null) {
+                    Surface(
+                        onClick = { viewModel.cycleAtmosphere() },
+                        shape = RoundedCornerShape(20.dp),
+                        color = GlassOverlayDark,
+                        border = BorderStroke(1.dp, NeonMagenta.copy(alpha = 0.55f)),
+                        modifier = Modifier.testTag("cycle_atmosphere_pill"),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.WbSunny,
+                                contentDescription = null,
+                                tint = NeonGold,
+                                modifier = Modifier.size(14.dp),
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = stringResource(uiState.atmosphere.labelRes),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = TextPrimary,
                             )
@@ -534,6 +614,24 @@ fun StudioScreen(
                         horizontalArrangement = Arrangement.spacedBy(2.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        item {
+                            MiniActionChip(
+                                label = stringResource(R.string.action_add_friend),
+                                icon = Icons.Rounded.GroupAdd,
+                                accent = NeonLime,
+                                tag = "object_add_friend_button",
+                                onClick = { viewModel.addCompanionFriend() },
+                            )
+                        }
+                        item {
+                            MiniActionChip(
+                                label = stringResource(R.string.action_trick),
+                                icon = Icons.Rounded.RotateRight,
+                                accent = NeonMagenta,
+                                tag = "object_trick_button",
+                                onClick = { viewModel.doTrickSpin() },
+                            )
+                        }
                         item {
                             val is3D = uiState.livingObject?.renderStyle == ObjectRenderStyle.EXTRUDED_3D
                             MiniActionChip(
