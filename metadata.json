@@ -1,0 +1,6 @@
+{
+  "name": "الرسام السحري",
+  "description": "تطبيق واقع معزز للرسم في الهواء وتحويل الرسومات إلى كائنات كرتونية ثلاثية الأبعاد متحركة — تطوير المهندس شماني حميد",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

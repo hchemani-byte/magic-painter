@@ -1,0 +1,192 @@
+<resources>
+    <string name="app_name">الرسام السحري</string>
+    <string name="app_subtitle">AirDraw AR</string>
+    <string name="developer_splash">تطوير المهندس شماني حميد</string>
+    <string name="developer_rights">جميع الحقوق محفوظة © 2026 المهندس شماني حميد</string>
+    <string name="developer_footer">صُنع بحب بواسطة المهندس شماني حميد</string>
+    <string name="developer_watermark">Chemani Hamid ©</string>
+
+    <!-- Onboarding -->
+    <string name="onboarding_skip">تخطّي</string>
+    <string name="onboarding_next">التالي</string>
+    <string name="onboarding_start">ابدأ السحر الآن</string>
+    <string name="onboarding_title_1">ارسم في الهواء بإصبعك</string>
+    <string name="onboarding_desc_1">حرّك إصبع السبابة أمام الكاميرا لترسم خطوط نيون متوهجة تبقى ثابتة في الفضاء بتقنية الواقع المعزز.</string>
+    <string name="onboarding_title_2">إيماءات يد ذكية وسلسة</string>
+    <string name="onboarding_desc_2">سبابة واحدة للرسم، كف مفتوح للتوقف، قرصة للتأكيد، إصبعان للمسح، وقبضة مغلقة لتنظيف اللوحة بالكامل.</string>
+    <string name="onboarding_title_3">اجعل رسمك حيّاً ومتحركاً</string>
+    <string name="onboarding_desc_3">اضغط زر «اجعله حياً» ليتحوّل رسمك فوراً إلى شاحنة وحشية صفراء أو منزل أو طائر يتحرك فوق الطاولة.</string>
+
+    <!-- Permissions -->
+    <string name="camera_permission_title">إذن الكاميرا مطلوب</string>
+    <string name="camera_permission_message">يحتاج التطبيق إلى إذن الكاميرا للرسم في الهواء</string>
+    <string name="camera_permission_grant">منح الإذن</string>
+    <string name="camera_permission_studio_mode">المتابعة في الوضع الليلي</string>
+
+    <!-- Gestures -->
+    <string name="gesture_draw">ارسم</string>
+    <string name="gesture_pause">توقف</string>
+    <string name="gesture_pinch">تأكيد</string>
+    <string name="gesture_erase">ممحاة</string>
+    <string name="gesture_clear">مسح الكل</string>
+    <string name="hand_tracking_on">تتبّع اليد: مفعل</string>
+    <string name="hand_tracking_off">وضع اللمس</string>
+    <string name="finger_detected_ready">تم التقاط إصبعك ✓</string>
+    <string name="finger_move_hint">حرّك إصبعك أمام الكاميرا أو ارسم باللمس</string>
+    <string name="settings_hand_sensitivity">حساسية تتبّع الإصبع</string>
+
+    <!-- Modes -->
+    <string name="mode_free">وضع الرسم الحر</string>
+    <string name="mode_challenge">وضع التحدي</string>
+    <string name="mode_kids">وضع الأطفال</string>
+    <string name="mode_switch">تبديل الوضع</string>
+
+    <!-- Surface detection -->
+    <string name="surface_detected">تم اكتشاف السطح</string>
+    <string name="surface_scanning">وجّه الكاميرا نحو الطاولة</string>
+
+    <!-- Main toolbar & actions -->
+    <string name="action_colors">الألوان</string>
+    <string name="action_brush">الفرشاة</string>
+    <string name="action_undo">تراجع</string>
+    <string name="action_redo">إعادة</string>
+    <string name="action_clear">مسح</string>
+    <string name="action_magic">اجعله حياً</string>
+    <string name="action_magic_short">سحري</string>
+    <string name="action_record">لقطة</string>
+    <string name="action_stop_record">التقاط</string>
+    <string name="action_save">حفظ</string>
+    <string name="action_flip_camera">تبديل الكاميرا</string>
+    <string name="action_edit_drawing">تعديل</string>
+    <string name="action_share">مشاركة</string>
+    <string name="action_gallery">المعرض</string>
+    <string name="action_settings">الإعدادات</string>
+    <string name="action_about">حول التطبيق</string>
+    <string name="action_back">رجوع</string>
+    <string name="action_close">إغلاق</string>
+    <string name="action_delete">حذف</string>
+    <string name="action_honk">بوق</string>
+    <string name="action_rev">تسريع</string>
+    <string name="action_draw_more">رسم جديد</string>
+
+    <!-- Brush Styles -->
+    <string name="brush_neon">نيون</string>
+    <string name="brush_rainbow">قوس قزح</string>
+    <string name="brush_fire">نار</string>
+    <string name="brush_chalk">طباشير</string>
+    <string name="brush_laser">ليزر</string>
+    <string name="brush_thickness">سمك الخط</string>
+    <string name="brush_glow">التوهج</string>
+
+    <!-- Shapes -->
+    <string name="shape_car">شاحنة وحشية</string>
+    <string name="shape_house">منزل كرتوني</string>
+    <string name="shape_bird">طائر سحري</string>
+    <string name="shape_plane">طائرة مغامرة</string>
+    <string name="shape_cat">قطة لطيفة</string>
+    <string name="shape_dog">كلب مرح</string>
+    <string name="shape_flower">زهرة مضيئة</string>
+    <string name="shape_creature">كائن سحري</string>
+
+    <!-- Challenge -->
+    <string name="challenge_hint">تتبّع الشكل الشفاف ثم اضغط «اجعله حياً»</string>
+    <string name="challenge_next">تحدٍ جديد</string>
+    <string name="challenge_pick">اختر التحدي</string>
+    <string name="challenge_score">دقتك: %1$d%%</string>
+    <string name="challenge_best">أفضل نتيجة: %1$d%%</string>
+
+    <!-- Kids mode -->
+    <string name="kids_auto_transform">سيتحول رسمك تلقائياً بعد %1$d ث…</string>
+
+    <!-- Status messages -->
+    <string name="msg_draw_first">ارسم شكلاً أولاً ثم اضغط «اجعله حياً»</string>
+    <string name="msg_transformed">تحوّل رسمك إلى: %1$s</string>
+    <string name="msg_saved_gallery">تم الحفظ في المعرض بالعلامة المائية</string>
+    <string name="msg_recording_started">بدأ التسجيل — حرّك الكائن فوق الطاولة</string>
+    <string name="msg_recording_saved">تم حفظ اللقطة بنجاح في المعرض</string>
+    <string name="msg_cleared">تم مسح اللوحة</string>
+    <string name="msg_canvas_reset">تم مسح اللوحة بقبضة اليد</string>
+    <string name="msg_erase_mode">تم تفعيل وضع الممحاة</string>
+    <string name="msg_paused">توقف الرسم مؤقتاً</string>
+    <string name="msg_share_text">شاهد رسمتي السحرية في تطبيق الرسام السحري AirDraw AR! تطوير المهندس شماني حميد</string>
+    <string name="msg_app_not_installed">التطبيق غير مثبت، سيتم فتح خيارات المشاركة</string>
+    <string name="msg_deleted">تم حذف العمل من المعرض</string>
+    <string name="msg_object_hint">انقر على الكائن للقفز أو اسحبه أو كبّره بإصبعين</string>
+    <string name="msg_cache_cleared">تم تنظيف الذاكرة المؤقتة بنجاح</string>
+    <string name="msg_returned_to_edit">عدّلت اللوحة لإكمال الرسم</string>
+    <string name="msg_camera_switched_front">الكاميرا الأمامية</string>
+    <string name="msg_camera_switched_back">الكاميرا الخلفية</string>
+
+    <!-- Share sheet -->
+    <string name="share_title">مشاركة الإبداع</string>
+    <string name="share_whatsapp">واتساب</string>
+    <string name="share_tiktok">تيك توك</string>
+    <string name="share_instagram">إنستغرام</string>
+    <string name="share_more">المزيد</string>
+
+    <!-- Gallery -->
+    <string name="gallery_title">معرض الرسومات السحرية</string>
+    <string name="gallery_empty_title">معرضك بانتظار أول سحر</string>
+    <string name="gallery_empty_desc">ارسم سيارة أو منزلاً أو طائراً وحوّله إلى كائن حي ثم احفظه ليظهر هنا.</string>
+    <string name="gallery_start_drawing">اذهب للرسم</string>
+
+    <!-- Settings -->
+    <string name="settings_title">الإعدادات</string>
+    <string name="settings_sound">المؤثرات الصوتية</string>
+    <string name="settings_sound_desc">صوت المحرك، البوق، السحر والرسم</string>
+    <string name="settings_vibration">الاهتزاز التفاعلي</string>
+    <string name="settings_vibration_desc">اهتزاز عند التحويل والاصطدام بالحافة</string>
+    <string name="settings_grid">شبكة السطح ثلاثية الأبعاد</string>
+    <string name="settings_grid_desc">إظهار شبكة الطاولة للواقع المعزز</string>
+    <string name="settings_hand_tracker">تتبّع اليد بالكاميرا</string>
+    <string name="settings_hand_tracker_desc">تفعيل تحليل الحركة لتتبّع طرف الإصبع</string>
+    <string name="settings_replay_onboarding">إعادة عرض الدليل التعريفي</string>
+    <string name="settings_replay_onboarding_desc">تعرف من جديد على إيماءات اليد الخمسة</string>
+    <string name="settings_glow_level">قوة توهج النيون</string>
+    <string name="settings_camera_dim">تعتيم خلفية الكاميرا</string>
+    <string name="settings_voice">نطق اسم الشكل بالعربية</string>
+    <string name="settings_voice_desc">ينطق التطبيق اسم الرسمة بصوت عربي فور التعرّف عليها</string>
+    <string name="settings_env_harmony">دمج الرسم مع إضاءة المحيط</string>
+    <string name="settings_env_harmony_desc">ضبط الألوان والظل وتفادي العوائق حسب مشهد الكاميرا</string>
+    <string name="render_style_3d">مجسم 3D</string>
+    <string name="render_style_cartoon">كرتوني</string>
+    <string name="env_blending_active">منسجم مع المحيط</string>
+    <string name="env_obstacle_avoided">تم تفادي عائق في المشهد</string>
+    <string name="action_speak">نطق</string>
+    <string name="msg_transformed_confidence">تحوّل رسمك إلى: %1$s (%2$d%%)</string>
+    <string name="settings_clear_cache">تنظيف الملفات المؤقتة</string>
+    <string name="settings_clear_cache_desc">حذف نسخ APK والصور المؤقتة لتوفير المساحة</string>
+    <string name="settings_section_experience">تجربة الواقع المعزز</string>
+    <string name="settings_section_info">المعلومات والمطور</string>
+
+    <!-- About -->
+    <string name="about_title">حول التطبيق</string>
+    <string name="about_version">الإصدار 1.0.0</string>
+    <string name="about_desc">تطبيق واقع معزز عربي يحوّل رسوماتك في الهواء إلى كائنات كرتونية حيّة تتحرك فوق الطاولة بفيزياء واقعية وأصوات ممتعة وتأثيرات بصرية مبهرة.</string>
+    <string name="about_dev_role">مطور التطبيق والمصمم</string>
+    <string name="about_dev_name">المهندس شماني حميد</string>
+    <string name="about_features_title">أبرز التقنيات</string>
+    <string name="about_feature_1">محرك رسم هوائي ناعم بمنحنيات بيزيه وتثبيت حركي</string>
+    <string name="about_feature_2">تعرّف فوري على الأشكال داخل الجهاز بدون إنترنت</string>
+    <string name="about_feature_3">محرك فيزياء وجزيئات ومؤثرات صوتية مدمج</string>
+    <string name="about_feature_4">حفظ ومشاركة بعلامة مائية رسمية عالية الجودة</string>
+
+    <!-- Share APK -->
+    <string name="settings_share_apk">مشاركة التطبيق (APK)</string>
+    <string name="settings_share_apk_desc">أرسل ملف تثبيت التطبيق مباشرة إلى أصدقائك</string>
+    <string name="settings_share_apk_desc_size">الحجم التقريبي %1$.1f ميجابايت — أرسله لأصدقائك</string>
+    <string name="action_share_apk">مشاركة حزمة APK مع الأصدقاء</string>
+    <string name="msg_apk_preparing">جاري تجهيز حزمة التطبيق للمشاركة…</string>
+    <string name="msg_apk_share_chooser">مشاركة تطبيق الرسام السحري (APK)</string>
+    <string name="msg_apk_share_text">جرّب تطبيق الرسام السحري AirDraw AR للرسم في الهواء! تطوير المهندس شماني حميد</string>
+    <string name="msg_apk_share_error">تعذّر تجهيز ملف APK على هذا الجهاز</string>
+    <string name="msg_apk_split_note">ملاحظة: تم تصدير الحزمة الأساسية للتطبيق</string>
+    <string name="cd_share_apk">مشاركة حزمة تطبيق APK</string>
+
+    <!-- Content descriptions -->
+    <string name="cd_app_logo">شعار تطبيق الرسام السحري</string>
+    <string name="cd_camera_preview">معاينة الكاميرا المباشرة</string>
+    <string name="cd_onboarding_art">رسم توضيحي للتطبيق</string>
+    <string name="cd_empty_gallery">معرض فارغ</string>
+    <string name="cd_saved_artwork">عمل محفوظ في المعرض</string>
+</resources>
